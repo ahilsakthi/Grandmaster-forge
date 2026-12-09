@@ -40,6 +40,7 @@ import { lineTestBookMove, lineTestFor, recordLineTest } from '../domain/opening
 import { uciLineToSan } from '../domain/featureExtractor';
 import { playUci } from '../domain/drawRules';
 import { createRealTraining, createRealPlans, createRealAnalytics } from './realTraining';
+import { createRealProfile } from './realProfile';
 import { listTrapAlerts, modelGamesForNode } from '../domain/trapAlerts';
 import { createBackgroundJobs, JobCancelledError, type JobNotifier } from './backgroundJobs';
 import { NoveltyJobs } from './noveltyJobs';
@@ -1116,6 +1117,8 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
 
     plans: plansSvc,
     analytics: analyticsSvc,
+    // Profile tab: read-only summary of data already on the phone; the rating comes from the same calibration status Progress shows.
+    profile: createRealProfile({ db, time, status: async () => { const c = await trainingSvc.calibration.status(); return { rating: c.rating, provisional: c.provisional }; } }),
 
     backup: backupSvc,
 

@@ -447,6 +447,69 @@ export interface AnalyticsService {
   selfReport(format: 'pdf' | 'md'): Promise<{ fileName: string; mime: string; data: string | Uint8Array }>;
 }
 
+// ---------------------------------------------------------------- profile (personal performance dashboard)
+/** Trend window: WEEK = last 7 days (one point per day); MONTH = last 4 weeks (one point per week). Each is compared with the same-length period before it. */
+export type ProfileRange = 'WEEK' | 'MONTH';
+export type ProfileMetricId = 'rating' | 'accuracy' | 'puzzles' | 'minutes' | 'games';
+export interface ProfileMetric {
+  id: ProfileMetricId;
+  label: string;
+  /** '' | '%' | ' min' : appended to numbers. */
+  unit: string;
+  /** line = a level (rating, accuracy, success); bars = an amount (minutes, games). */
+  kind: 'line' | 'bars';
+  /** One entry per day (WEEK) or per week (MONTH); null = nothing honest to show for that slot (too little data). */
+  buckets: { label: string; value: number | null }[];
+  /** Whole current period / whole previous period (not an average of the buckets). null = not enough data. */
+  current: number | null;
+  previous: number | null;
+  /** current - previous, rounded; null unless both periods have enough data. */
+  delta: number | null;
+  /** Plain sample note, e.g. "from 212 analysed moves". */
+  basis: string;
+}
+export type ProfileMistakeKind = 'PHASE' | 'TACTIC' | 'PUZZLE_THEME' | 'OPENING' | 'TIME' | 'CONVERSION';
+export interface ProfileMistake {
+  id: string; kind: ProfileMistakeKind; title: string; count: number;
+  /** One plain sentence. */
+  description: string;
+  /** Train / Play screen that practises this, when one exists. */
+  route?: RouteName;
+}
+export interface ProfileInsight {
+  id: string; title: string;
+  /** Plain sentence with the real numbers in it. */
+  detail: string;
+  /** Where the numbers come from and over what period, e.g. "Game analysis, last 30 days (212 moves)". */
+  source: string;
+}
+export interface ProfileInsightList {
+  items: ProfileInsight[];
+  /** OK = at least one item; NOT_ENOUGH = too little data to judge (say so); NOTHING = enough data but nothing stands out. */
+  status: 'OK' | 'NOT_ENOUGH' | 'NOTHING';
+  message: string | null;
+}
+export interface ProfileDashboard {
+  range: ProfileRange;
+  generatedAt: string;
+  /** False for a brand-new player (no finished game, no puzzle, no training yet): the screen shows one message and one action. */
+  hasData: boolean;
+  header: {
+    rating: number; provisional: boolean; streakDays: number;
+    /** Last 7 days (today included). */
+    week: { games: number; minutes: number; puzzles: number; puzzleSuccessPct: number | null; activeDays: number };
+  };
+  periods: { current: string; previous: string };
+  metrics: ProfileMetric[];
+  mistakes: { items: ProfileMistake[]; status: 'OK' | 'NOT_ENOUGH' | 'NOTHING'; message: string | null; source: string };
+  goingWell: ProfileInsightList;
+  needsWork: ProfileInsightList;
+}
+export interface ProfileService {
+  /** Everything on the Profile tab, from data already on the phone (no network, no engine). */
+  getDashboard(range: ProfileRange): Promise<ProfileDashboard>;
+}
+
 // ---------------------------------------------------------------- backup
 export interface BackupService {
   /** Whole SQLite + repertoire PGNs, never the token (FR-DATA-01). */
@@ -525,6 +588,7 @@ export interface AppServices {
   lichess: LichessService;
   plans: PlansService;
   analytics: AnalyticsService;
+  profile: ProfileService;
   backup: BackupService;
   settings: SettingsService;
   files: FilesService;
@@ -536,7 +600,7 @@ export interface AppServices {
 }
 
 export type RouteName =
-  | 'today' | 'play' | 'train' | 'progress'
+  | 'today' | 'play' | 'train' | 'progress' | 'profile'
   | 'calibration' | 'plan' | 'openings' | 'middlegame' | 'tactics' | 'endgames' | 'modes'
   | 'review' | 'warroom' | 'settings' | 'about';
 

@@ -8,6 +8,7 @@ import { SpecialGamesScreen } from './screens/Play/SpecialGamesScreen';
 import { TodayScreen } from './screens/Today/TodayScreen';
 import { TrainScreen } from './screens/Train/TrainScreen';
 import { ProgressScreen } from './screens/Progress/ProgressScreen';
+import { ProfileScreen } from './screens/Profile/ProfileScreen';
 import { OpeningsScreen } from './screens/Openings/OpeningsScreen';
 import { MiddlegameScreen } from './screens/Middlegame/MiddlegameScreen';
 import { TacticsScreen } from './screens/Tactics/TacticsScreen';
@@ -23,12 +24,13 @@ import { Icon, type IconName } from './components/common/icons';
 import { syncSystemBars } from './platform/systemBars';
 import { onDeepLink, parseSharedPgnUrl } from './platform/deepLinks';
 
-/** The four tabs. Every other screen belongs to exactly one tab and shows a back link to its parent. */
+/** The five tabs. Every other screen belongs to exactly one tab and shows a back link to its parent. */
 export const TABS: { route: RouteName; label: string; icon: IconName }[] = [
   { route: 'today', label: 'Today', icon: 'today' },
   { route: 'play', label: 'Play', icon: 'play' },
   { route: 'train', label: 'Train', icon: 'train' },
   { route: 'progress', label: 'Progress', icon: 'progress' },
+  { route: 'profile', label: 'Profile', icon: 'profile' },
 ];
 
 /** Screen -> [tab it lives under, screen the back link returns to (default: the tab itself), back-link label]. */
@@ -41,7 +43,7 @@ export const PARENT: Partial<Record<RouteName, { tab: RouteName; back?: RouteNam
 };
 
 const SCREENS: Record<RouteName, () => ReactElement> = {
-  today: TodayScreen, play: PlayScreen, train: TrainScreen, progress: ProgressScreen,
+  today: TodayScreen, play: PlayScreen, train: TrainScreen, progress: ProgressScreen, profile: ProfileScreen,
   openings: OpeningsScreen, middlegame: MiddlegameScreen, tactics: TacticsScreen, endgames: EndgamesScreen, modes: SpecialGamesScreen,
   warroom: WarRoomScreen, settings: SettingsScreen, review: ReviewScreen, plan: PlanScreen, calibration: CalibrationScreen, about: AboutScreen,
 };
@@ -98,7 +100,7 @@ function Shell() {
         <Current />
       </main>
       {!locked && (
-        <nav className="bottom-nav" aria-label="Main">
+        <nav className="bottom-nav" aria-label="Main" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
           {TABS.map((n) => (
             <button key={n.route} type="button" className={`nav-btn${n.route === tab ? ' active' : ''}`} aria-current={n.route === tab ? 'page' : undefined} onClick={() => go(n.route)}>
               <Icon name={n.icon} /><span className="nav-label">{n.label}</span>
