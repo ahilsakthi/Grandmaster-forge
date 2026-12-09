@@ -8,6 +8,8 @@ import {
   START_FEN, applyUci, isGameOver, legalUciMoves, pieceCount, turnOf, uciLineToSan,
 } from './chess';
 import { exportFile, type ExportResult } from '../platform/backupShare';
+import { buildDashboard, emptyWindow } from '../domain/profileDashboard';
+import { demoProfileFacts } from './demoProfile';
 import { BRIDGE_CAP_PLIES } from '../services/gameService';
 import type {
   AppServices, AppSettings, ArsenalSummary, CalibrationStatus, CoachingPause, CreateGameOptions, Day30Pending, EndgamePosition,
@@ -37,6 +39,8 @@ export interface DemoOptions {
   day30Pending?: Day30Pending | null;
   /** Initial state of the first-run puzzle import (demo/tests). */
   puzzlePack?: PuzzlePackProgress;
+  /** Profile tab data: a populated player (default) or a brand-new one with nothing recorded yet. */
+  profile?: 'POPULATED' | 'EMPTY';
 }
 
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -684,6 +688,16 @@ export function createDemoServices(opts: DemoOptions = {}): AppServices {
         return { ...tournament };
       },
       async completeStep(kind) { doneSteps.add(kind); return svc.plans.today(); },
+    },
+
+    profile: {
+      async getDashboard(range) {
+        const today = iso(now()).slice(0, 10);
+        const facts = opts.profile === 'EMPTY'
+          ? { today, rating: { current: calibration.rating, provisional: calibration.provisional }, ratingHistory: [], activityDays: [], days: {}, window: emptyWindow() }
+          : demoProfileFacts(today);
+        return buildDashboard(range, facts, iso(now()));
+      },
     },
 
     analytics: {
