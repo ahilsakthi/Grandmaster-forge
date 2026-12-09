@@ -4,6 +4,12 @@
   --primary: #1f6f5c; --primary-text: #ffffff; --danger: #b3261e; --warn: #8a5a00; --warn-bg: #fff3d6; --ok: #1e7b3a; --ok-bg: #e3f4e8;
   --bad-bg: #fde7e5; --chart: #1f6f5c; --chart-2: #b3261e; --chart-3: #c78a00; --grid: #cfc8bd;
   --tap: 48px; --radius: 14px; --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 40px;
+  /* Safe areas (status bar, cutout, gesture bar). Capacitor 8 SystemBars either passes env() through (WebView 140+) AND injects
+     --safe-area-inset-*, or pads the WebView natively and injects 0. max() of the two therefore never double-counts. */
+  --inset-top: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --inset-right: max(env(safe-area-inset-right, 0px), var(--safe-area-inset-right, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+  --inset-left: max(env(safe-area-inset-left, 0px), var(--safe-area-inset-left, 0px));
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -28,8 +34,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--primary); }
 code { font-family: ui-monospace, monospace; font-size: 0.92em; }
 
-.app { display: flex; flex-direction: column; min-height: 100%; max-width: 640px; margin: 0 auto; }
-.app-main { flex: 1; min-width: 0; padding: var(--s3) var(--s3) calc(88px + env(safe-area-inset-bottom)); }
+.app { display: flex; flex-direction: column; min-height: 100%; max-width: 640px; margin: 0 auto; padding: var(--inset-top) var(--inset-right) 0 var(--inset-left); }
+/* The one place the top inset is applied: every screen sits below the status bar. Content that scrolls never shows under it. */
+.app::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: var(--inset-top); background: var(--bg); z-index: 40; pointer-events: none; }
+.app-main { flex: 1; min-width: 0; padding: var(--s3) var(--s3) calc(88px + var(--inset-bottom)); }
+/* During a live game the tab bar is hidden: no tall empty strip under Resign, but still clear of the gesture bar. */
+.app-main.is-locked { padding-bottom: calc(var(--s4) + var(--inset-bottom)); }
 .screen-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
 .screen-head { align-items: center; margin-bottom: var(--s3); min-height: var(--tap); }
 .screen-head h1 { font-size: 1.75rem; line-height: 1.2; margin: 0; letter-spacing: -0.01em; }
@@ -43,7 +53,7 @@ code { font-family: ui-monospace, monospace; font-size: 0.92em; }
 
 /* Bottom navigation: 4 large tap targets */
 .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr);
-  background: var(--surface); border-top: 1px solid var(--border); padding-bottom: env(safe-area-inset-bottom); z-index: 20; max-width: 640px; margin: 0 auto; }
+  background: var(--surface); border-top: 1px solid var(--border); padding: 0 var(--inset-right) var(--inset-bottom) var(--inset-left); z-index: 20; max-width: 640px; margin: 0 auto; }
 .nav-btn { min-height: 64px; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 0; color: var(--muted); }
 .nav-btn.active { color: var(--primary); font-weight: 600; }
 .nav-label { font-size: 0.78rem; }
@@ -104,7 +114,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .banner { padding: 10px 12px; border-radius: 10px; background: var(--surface-2); margin: 8px 0; font-size: 0.92rem; }
 .banner-warn { background: var(--warn-bg); color: var(--warn); }
 .banner-offline { background: var(--warn-bg); color: var(--warn); }
-.confirm { border: 1px solid var(--danger); border-radius: var(--radius); padding: 10px; margin: 8px 0; }
+.confirm { scroll-margin-bottom: calc(96px + var(--inset-bottom)); border: 1px solid var(--danger); border-radius: var(--radius); padding: 10px; margin: 8px 0; }
 
 /* Calm, simple screens: hero action, quiet status lines, big cards, link rows */
 .hero { display: flex; flex-direction: column; align-items: center; gap: var(--s2); padding: var(--s5) 0 var(--s4); }
@@ -138,8 +148,11 @@ fieldset { border: 0; padding: 0; margin: 0; }
 
 /* Board */
 .iron-board { margin: 6px 0; position: relative; }
-.board-frame { width: 100%; position: relative; }
+.board-frame { width: 100%; position: relative; overflow: hidden; }
 .cg-board-host { width: 100%; aspect-ratio: 1 / 1; }
+/* Short screens (landscape, split-screen): the board never grows taller than the room left for clocks and buttons. */
+.iron-board .board-frame, .review-layer .board-frame { width: min(100%, max(200px, calc(100vh - 270px - var(--inset-top) - var(--inset-bottom)))); margin: 0 auto; }
+@supports (height: 100dvh) { .iron-board .board-frame, .review-layer .board-frame { width: min(100%, max(200px, calc(100dvh - 270px - var(--inset-top) - var(--inset-bottom)))); } }
 .pieces-hidden piece { opacity: 0 !important; transition: opacity 1.2s ease; }
 .clocks { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
 .clock { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 6px 12px; border-radius: 10px; background: var(--surface-2); min-height: var(--tap); }
@@ -151,9 +164,34 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .draw-claim { justify-content: center; }
 .live-head { margin: 2px 0; }
 .result h2 { margin: 0 0 4px; }
-.pause-overlay { position: fixed; inset: 0; z-index: 50; border: 0; background: rgba(10, 14, 15, 0.86); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; cursor: pointer; }
+.pause-overlay { position: fixed; inset: 0; z-index: 50; border: 0; background: #0e1213; color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: calc(24px + var(--inset-top)) calc(24px + var(--inset-right)) calc(24px + var(--inset-bottom)) calc(24px + var(--inset-left)); cursor: pointer; }
 .pause-title { font-size: 1.6rem; font-weight: 700; }
 .pause-sub { font-size: 0.95rem; opacity: 0.85; }
+/* Landscape phones: board on the left at full height, clocks and buttons beside it, so nothing needs scrolling. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .live-game { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--s3); align-items: start; }
+  .live-game > * { grid-column: 2; }
+  .live-game > .iron-board { grid-column: 1; grid-row: 1 / span 8; }
+  .live-game > .iron-board .board-frame { width: max(200px, calc(100vh - 2 * var(--s3) - var(--inset-top) - var(--inset-bottom))); }
+  .live-game > .iron-board:has(.coaching-layer) { grid-column: 1 / -1; grid-row: auto; }
+  .live-game > .iron-board:has(.coaching-layer) .board-frame { width: min(100%, 240px); }
+}
+@supports (height: 100dvh) {
+  @media (orientation: landscape) and (max-height: 520px) {
+    .live-game > .iron-board .board-frame { width: max(200px, calc(100dvh - 2 * var(--s3) - var(--inset-top) - var(--inset-bottom))); }
+  }
+}
+.promo-sheet { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); margin: var(--s2) 0; }
+.promo-sheet .btn { padding: 0 4px; margin: 0; }
+.move-strip { display: flex; gap: 6px; align-items: baseline; overflow-x: auto; white-space: nowrap; margin: 6px 0; padding: 4px 2px; list-style: none; scrollbar-width: none; font-variant-numeric: tabular-nums; }
+.move-strip::-webkit-scrollbar { display: none; }
+.move-strip .mv-no { color: var(--muted); }
+.move-strip .mv-last { font-weight: 700; }
+.sheet-actions { position: sticky; bottom: 0; z-index: 5; margin: 0 -14px -12px; padding: 8px 14px calc(12px + var(--inset-bottom)); background: var(--surface); border-top: 1px solid var(--border); }
+.sheet-actions .btn { flex: 1 1 140px; }
+.review-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.review-nav .btn { padding: 0; }
+.field-wide { flex: 1 1 100%; }
 .bottom-sheet { background: var(--surface); border: 1px solid var(--border); border-radius: 16px 16px 0 0; padding: 12px 14px; margin-top: 8px; box-shadow: 0 -4px 18px rgba(0,0,0,.12); }
 .sandbox-badge { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; background: var(--warn); color: #000; font-weight: 700; padding: 4px 10px; border-radius: 8px; font-size: 0.8rem; }
 .mv-current { font-weight: 700; text-decoration: underline; }
@@ -168,7 +206,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .keypad-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 8px; }
 .key { min-height: var(--tap); border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-weight: 600; }
 .key-wide { grid-column: span 2; }
-.feedback { scroll-margin-bottom: calc(96px + env(safe-area-inset-bottom)); padding: 10px 12px; border-radius: 10px; margin: 8px 0; background: var(--surface-2); }
+.feedback { scroll-margin-bottom: calc(96px + var(--inset-bottom)); padding: 10px 12px; border-radius: 10px; margin: 8px 0; background: var(--surface-2); }
 .feedback.ok { background: var(--ok-bg); }
 .feedback.bad { background: var(--bad-bg); }
 

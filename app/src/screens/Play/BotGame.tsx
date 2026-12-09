@@ -8,6 +8,7 @@ import { useServices } from '../../ui/ServicesContext';
 import { useNav } from '../../ui/stores';
 import type { BotGameView } from '../../ui/services';
 import { IronChessboard } from '../../components/board/IronChessboard';
+import { MoveStrip } from '../../components/board/MoveStrip';
 import { Card, ConfirmButton, ErrorNote } from '../../components/common/ui';
 
 const fmt = (ms: number) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
@@ -58,6 +59,7 @@ export function BotGame({ initial, onExit }: { initial: BotGameView; onExit(): v
   const [resync, setResync] = useState(0);
   useEffect(() => s.lichess.bot.subscribe(setG), [s]);
   useEffect(() => { setLocked(g.ongoing); return () => setLocked(false); }, [g.ongoing, setLocked]);
+  useEffect(() => { window.scrollTo?.(0, 0); }, []);
   const myTurn = g.ongoing && g.playerColor !== null && turnOf(g.fen) === g.playerColor;
   const last = g.moves[g.moves.length - 1];
   const onMove = async (uci: string) => {
@@ -66,10 +68,20 @@ export function BotGame({ initial, onExit }: { initial: BotGameView; onExit(): v
   };
   return (
     <div className="live-game">
-      <p className="small bot-clocks">{g.botName}: {fmt(g.playerColor === 'WHITE' ? g.blackMs : g.whiteMs)} · You: {fmt(g.playerColor === 'BLACK' ? g.blackMs : g.whiteMs)}</p>
+      <div className="clocks bot-clocks">
+        <div className={`clock${g.ongoing && !myTurn ? ' clock-active' : ''}`} aria-label={`${g.botName} clock`}>
+          <span className="clock-label">{g.botName}</span>
+          <span className="clock-time">{fmt(g.playerColor === 'WHITE' ? g.blackMs : g.whiteMs)}</span>
+        </div>
+        <div className={`clock${g.ongoing && myTurn ? ' clock-active' : ''}`} aria-label="Your clock">
+          <span className="clock-label">You</span>
+          <span className="clock-time">{fmt(g.playerColor === 'BLACK' ? g.blackMs : g.whiteMs)}</span>
+        </div>
+      </div>
       <IronChessboard mode="LIVE" fen={g.fen} playerColor={g.playerColor ?? 'WHITE'} interactive={myTurn && !busy}
         lastMove={last ? [last.uci.slice(0, 2), last.uci.slice(2, 4)] : undefined} onMove={(u) => void onMove(u)} resyncKey={resync} />
-      {g.message && <p className="small muted" role="status">{g.message}</p>}
+      <MoveStrip moves={g.moves} startingFen={g.startingFen} />
+      {g.message &&<p className="small muted" role="status">{g.message}</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {g.ongoing ? (
         <div className="row live-actions">
@@ -79,7 +91,7 @@ export function BotGame({ initial, onExit }: { initial: BotGameView; onExit(): v
         <div className="card result" role="status" aria-label="Game result">
           <h2>Game over · {g.result}</h2>
           <div className="row">
-            <button type="button" className="btn btn-primary" onClick={() => go('review')}>Review games</button>
+            <button type="button" className="btn btn-primary" onClick={() => go('review', { from: 'play' })}>Review games</button>
             <button type="button" className="btn" onClick={onExit}>Done</button>
           </div>
         </div>

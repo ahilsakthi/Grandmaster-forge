@@ -62,10 +62,13 @@ export function ConfirmButton({ label, confirmLabel, prompt, onConfirm, danger, 
 }) {
   const [asking, setAsking] = useState(false);
   const [typed, setTyped] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  // On a short screen the question can open below the fold: bring it (and its buttons) into view.
+  useEffect(() => { if (asking) box.current?.scrollIntoView?.({ block: 'nearest' }); }, [asking]);
   if (!asking) return <button type="button" className={danger ? 'btn btn-danger-outline' : 'btn'} onClick={() => setAsking(true)}>{label}</button>;
   const ok = !requireText || typed.trim().toUpperCase() === requireText.toUpperCase();
   return (
-    <div className="confirm" role="alertdialog" aria-label={prompt}>
+    <div className="confirm" role="alertdialog" aria-label={prompt} ref={box}>
       <p>{prompt}</p>
       {requireText && (
         <label className="field">Type {requireText} to confirm

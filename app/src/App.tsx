@@ -20,6 +20,7 @@ import { CalibrationScreen } from './screens/Calibration/CalibrationScreen';
 import { AboutScreen } from './screens/About/AboutScreen';
 import { UpdateGate } from './screens/Update/UpdateGate';
 import { Icon, type IconName } from './components/common/icons';
+import { syncSystemBars } from './platform/systemBars';
 import { onDeepLink, parseSharedPgnUrl } from './platform/deepLinks';
 
 /** The four tabs. Every other screen belongs to exactly one tab and shows a back link to its parent. */
@@ -75,7 +76,11 @@ function Shell() {
   useEffect(() => {
     const root = document.documentElement;
     if (theme === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', theme);
+    void syncSystemBars(theme);
   }, [theme]);
+
+  // A new screen always opens at its top (a tab switch or a game start must not inherit the previous scroll position).
+  useEffect(() => { window.scrollTo?.(0, 0); }, [route, params.gameId]);
 
   const Current = SCREENS[route];
   const base = PARENT[route];
@@ -86,7 +91,7 @@ function Shell() {
   return (
     <div className="app">
       <UpdateGate />
-      <main className="app-main" key={`${route}:${params.gameId ?? ''}`}>
+      <main className={`app-main${locked ? ' is-locked' : ''}`} key={`${route}:${params.gameId ?? ''}`}>
         {parent && !locked && (
           <button type="button" className="back-link" onClick={() => go(parent.back ?? parent.tab)}><Icon name="back" />{parent.label}</button>
         )}
