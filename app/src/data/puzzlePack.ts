@@ -10,7 +10,7 @@
 //      "no pack shipped": nothing is imported and the app works without puzzles (status NO_PACK);
 //   2. skip when audit_log already holds a PUZZLE_PACK_IMPORTED row for the same pack_id + ndjson sha256, BEFORE the
 //      big file is read;
-//   3. read the ndjson.gz, verify its SHA-256 against the manifest, decode EVERY line first (a malformed line or a
+//   3. read the gzip pack file (puzzles.ndjson.gzpack), verify its SHA-256 against the manifest, decode EVERY line first (a malformed line or a
 //      count that disagrees with the manifest aborts before anything is written);
 //   4. insert in multi-row INSERT OR IGNORE statements. Each statement is atomic and idempotent, and NO explicit
 //      transaction is used: the Capacitor Db shares one transaction depth, so a long transaction would swallow
@@ -187,6 +187,7 @@ export async function importBundledPuzzlePack(db: Db, source: PackSource, o: Imp
   if (await isPackImported(db, manifest)) return { status: 'ALREADY_IMPORTED', puzzles: manifest.counts.puzzles, packId: manifest.pack_id };
   const file = manifest.files.find((f) => f.role === 'ndjson-gz')!;
   const gz = await source.readBytes(`packs/${file.path.replace(/^packs\//, '')}`);
-  if (!gz) throw new Error(`puzzle pack: ${file.path} is listed in the manifest but missing from the app`);
+  if (!gz) throw new Error(`puzzle pack: ${file.path} is listed in the manifest but missing from the app`
+    + (/\.gz$/i.test(file.path) ? ' (a ".gz" asset name is rewritten by the Android build; the pack file must use a neutral extension such as .gzpack)' : ''));
   return importPuzzlePack(db, manifest, gz, o);
 }

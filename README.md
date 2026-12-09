@@ -4,7 +4,7 @@ A private chess-training app that runs **entirely on one player's Android phone*
 costs. He plays the computer under tournament rules (clock always on, no take-backs, no hints); every bad move is
 explained with engine facts and fixed templates (no AI-written text) and comes back later as a practice puzzle.
 Also: opening drills, middlegame and visualisation training, puzzles and Woodpecker sets, endgames, stamina labs,
-free Lichess features (game import, opening statistics, cloud eval, tablebase, studies, bot sparring) and backup/restore.
+free Lichess features (game import, opening statistics, cloud eval, tablebase, studies, bot sparring) and in-app updates that keep all your data.
 
 - Spec (single source of truth): [`docs/BRD.md`](docs/BRD.md) (v4.2) · build instructions and open work: [`docs/CLAUDE_CODE_BUILD_GUIDE.md`](docs/CLAUDE_CODE_BUILD_GUIDE.md) · contributor rules: [`AGENTS.md`](AGENTS.md)
 

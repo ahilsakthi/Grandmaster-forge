@@ -7,7 +7,7 @@
 // Outputs (each optional, see flags):
 //   * SQLite pack (--out): tables puzzles, puzzle_themes, puzzle_openings (+ idx_puzzles_rating), DDL copied verbatim
 //     from app/src/data/migrations/001_initial.sql, plus <out>.report.json. This is the GitHub-Releases "larger pack".
-//   * BUNDLED APP PACK (--bundle-dir, default app/public/packs): `puzzles.ndjson.gz` (format gmf-puzzle-ndjson/1, see
+//   * BUNDLED APP PACK (--bundle-dir, default app/public/packs): `puzzles.ndjson.gzpack` (gzip bytes; format gmf-puzzle-ndjson/1, see
 //     lib/puzzlePackFormat.ts) + `puzzles.manifest.json` (SHA-256 of every file, counts, rating range, source dump
 //     date, input SHA-256). The app imports it on first run (spec in the C-3 hand-off report).
 //
@@ -40,7 +40,12 @@ import { encodePuzzle, MANIFEST_SCHEMA, PACK_COLUMNS, PACK_FORMAT, type PackPuzz
 
 const REPO_ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
 export const EXPECTED_HEADER = ['PuzzleId', 'FEN', 'Moves', 'Rating', 'RatingDeviation', 'Popularity', 'NbPlays', 'Themes', 'GameUrl', 'OpeningTags'];
-export const BUNDLE_NDJSON = 'puzzles.ndjson.gz';
+/**
+ * Name of the gzip pack inside the APK. NOT `.gz`: Android's asset merging (AGP/aapt2) silently gunzips and renames
+ * assets ending in .gz, which shipped v1.0.6 with no puzzles. A neutral extension is copied byte-for-byte, so the
+ * SHA-256 of the exact gzip bytes in the manifest still matches inside the APK (tools/verify_apk_assets.mjs checks it).
+ */
+export const BUNDLE_NDJSON = 'puzzles.ndjson.gzpack';
 export const BUNDLE_MANIFEST = 'puzzles.manifest.json';
 export const SCHEMA_VERSION_REQUIRED = 1;
 
@@ -50,7 +55,7 @@ export interface PuzzlePackOptions {
   input: string;
   /** SQLite output path; omit (or empty) to skip the SQLite pack. */
   out?: string;
-  /** Directory for puzzles.ndjson.gz + puzzles.manifest.json; omit to skip the bundled pack. */
+  /** Directory for puzzles.ndjson.gzpack + puzzles.manifest.json; omit to skip the bundled pack. */
   bundleDir?: string;
   minRating?: number;
   maxRating?: number;

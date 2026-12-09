@@ -628,3 +628,8 @@ OUTPUT (≤800 words): checklist table with verdicts + evidence, then numbered f
    - any recent Android phone; public GitHub repo with free builds
 3. "Do the complete dev. Split into multiple agents and do the dev. After dev, independent audit is mandate."
 4. "Need everything for a Claude Code to build a mobile app" → this document.
+
+## Appendix: v1.0.6 puzzle-pack incident and data-retention rules (Dec 2026)
+- Bug: the signed v1.0.6 APK had no puzzles. Android asset merging gunzipped `puzzles.ndjson.gz` to `puzzles.ndjson`; the manifest still named the `.gz`. Fix: the bundled pack is `puzzles.ndjson.gzpack` (see `docs/VERSIONS.md`), and CI now unzips every built APK and verifies the manifest and each listed file (`tools/verify_apk_assets.mjs`). Lesson: test the REAL packaged APK, not only the source tree.
+- Sponsor rule: no manual backup / export / restore controls in the UI; in-app updates must always keep data (same applicationId `org.grandmasterforge.app`, same signing key, forward-only migrations). `BackupService` stays internal (delete-all-data and tests need it). Pinned by `app/tests/data/updateKeepsData.test.ts`.
+- The in-app update screen shows only the release's `## What's new` section (`docs/WHATS_NEW.md`, written into the release notes by `release.yml`).

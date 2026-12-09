@@ -27,32 +27,11 @@ describe('exportNotice (C-1)', () => {
 });
 
 describe('Settings export buttons go through services.files', () => {
-  it('Export backup: success text only after the native layer confirmed', async () => {
-    const exportFile = vi.fn(async () => saved);
-    const s = createDemoServices({ exportFile });
-    const spy = vi.spyOn(s.files, 'exportBackup');
-    renderUi(<SettingsScreen />, { services: s });
-    fireEvent.click(await screen.findByRole('button', { name: /export backup/i }));
-    expect(await screen.findByText(/backup saved: grandmaster-forge-backup/i)).toBeTruthy();
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(exportFile).toHaveBeenCalledWith(expect.any(Uint8Array), expect.stringMatching(/\.gfbak$/), expect.objectContaining({ via: 'saveAs' }));
-  });
-
-  it('Export backup: a cancelled picker says "not saved" and never "Backup saved"', async () => {
-    const s = createDemoServices({ exportFile: async () => cancelled });
-    renderUi(<SettingsScreen />, { services: s });
-    fireEvent.click(await screen.findByRole('button', { name: /export backup/i }));
-    expect(await screen.findByText(/not saved/i)).toBeTruthy();
-    expect(screen.queryByText(/backup saved|backup ready/i)).toBeNull();
-  });
-
-  it('Export backup: an error shows its reason', async () => {
-    const s = createDemoServices({ exportFile: async () => failed });
-    renderUi(<SettingsScreen />, { services: s });
-    fireEvent.click(await screen.findByRole('button', { name: /export backup/i }));
-    expect(await screen.findByRole('alert')).toBeTruthy();
-    expect(screen.getByRole('alert').textContent).toMatch(/disk full/);
-    expect(screen.queryByText(/backup saved|backup ready/i)).toBeNull();
+  it('Settings has no manual backup / restore controls and no weekly backup reminder switch', async () => {
+    renderUi(<SettingsScreen />, { services: createDemoServices() });
+    await screen.findByRole('button', { name: /delete all data/i });
+    expect(screen.queryByRole('button', { name: /export backup|restore from file|import backup/i })).toBeNull();
+    expect(screen.queryByText(/backup & restore|weekly backup reminder/i)).toBeNull();
   });
 
   it('Share reports uses files.exportExplanationReports (not coach.exportReports) and keeps reports when not shared', async () => {

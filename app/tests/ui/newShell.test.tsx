@@ -177,13 +177,13 @@ describe('every earlier feature is still reachable', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Level check' })).toBeTruthy();
   });
 
-  it('Progress > gear > Settings: Lichess sign-in, backup, delete-all; About & licences below it', async () => {
+  it('Progress > gear > Settings: Lichess sign-in, delete-all (no manual backup/restore); About & licences below it', async () => {
     const ui = boot();
     await ui.tab('Progress');
     await ui.tap('Settings');
     expect(await screen.findByRole('button', { name: /sign in with lichess/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /export backup/i })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /restore from file/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /export backup|restore|import backup/i })).toBeNull();
+    expect(screen.queryByText(/backup & restore|weekly backup/i)).toBeNull();
     expect(screen.getByRole('button', { name: /delete all data/i })).toBeTruthy();
     await ui.tap(/licences and source code/i);
     expect(await screen.findByRole('heading', { level: 1, name: 'About' })).toBeTruthy();

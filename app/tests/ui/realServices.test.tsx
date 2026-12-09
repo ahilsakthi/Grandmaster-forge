@@ -1,12 +1,11 @@
 // M-11: UI flows on the REAL services (createRealServices over sql.js + the Node Stockfish), not the demo services:
 // Settings export (C-1), explanation reports, delete-all (M-6 / L-4) and the War Room self-report export.
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { createNodeEngine } from '../../src/engine/nodeEngine';
 import { EngineBridge } from '../../src/engine/engineBridge';
 import { openSqlJsDb } from '../../src/data/sqljsDb';
 import { migrate } from '../../src/data/migrate';
 import { createRealServices, type RealServicesDeps, type RealServicesHandle } from '../../src/integration/realServices';
-import { unpackBackup } from '../../src/services/backup';
 import { SettingsScreen } from '../../src/screens/Settings/SettingsScreen';
 import { WarRoomScreen } from '../../src/screens/WarRoom/WarRoomScreen';
 import type { ExportResult } from '../../src/platform/backupShare';
@@ -41,30 +40,12 @@ async function boot(outcome: () => ExportResult) {
 }
 
 describe('Settings on the real services', () => {
-  it('Export backup hands the real backup file to the native layer; success text only when confirmed', async () => {
-    let result: ExportResult = { ok: true, via: 'saveAs' };
-    const { H, sent } = await boot(() => result);
+  it('Settings offers no backup / restore buttons (data stays on the phone through updates)', async () => {
+    const { H, sent } = await boot(() => ({ ok: true, via: 'saveAs' }));
     renderUi(<SettingsScreen />, { services: H.services });
-    fireEvent.click(await screen.findByRole('button', { name: /export backup/i }));
-    expect(await screen.findByText(/backup saved: grandmaster-forge-/i)).toBeTruthy();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.via).toBe('saveAs');
-    const parsed = unpackBackup(sent[0]!.bytes);
-    expect(parsed?.manifest.sha256).toMatch(/^[0-9a-f]{64}$/); // a real, checksummed backup container (never the token)
-    cleanup();
-
-    result = { ok: false, via: 'saveAs', cancelled: true };
-    renderUi(<SettingsScreen />, { services: H.services });
-    fireEvent.click(await screen.findByRole('button', { name: /export backup/i }));
-    expect(await screen.findByText(/not saved/i)).toBeTruthy();
-    expect(screen.queryByText(/backup saved/i)).toBeNull();
-    cleanup();
-
-    result = { ok: false, via: 'saveAs', error: 'storage permission denied' };
-    renderUi(<SettingsScreen />, { services: H.services });
-    fireEvent.click(await screen.findByRole('button', { name: /export backup/i }));
-    expect((await screen.findByRole('alert')).textContent).toMatch(/storage permission denied/);
-    expect(sent).toHaveLength(3);
+    await screen.findByRole('button', { name: /delete all data/i });
+    expect(screen.queryByRole('button', { name: /export backup|restore from file/i })).toBeNull();
+    expect(sent).toHaveLength(0);
     H.dispose();
   }, 60000);
 

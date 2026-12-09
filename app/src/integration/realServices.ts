@@ -616,9 +616,8 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
   const syncReminders = async (askPermission = false): Promise<void> => {
     if (!deps.reminders) return;
     try {
-      const st = await readSettings();
       const t = (await cal.readSettings(db)).tournament;
-      await deps.reminders.apply(planReminders({ now: new Date(time.nowMs()), tournament: t ? { name: t.name, date: t.date } : null, backupWeekly: st.backupReminderWeekly }), { askPermission });
+      await deps.reminders.apply(planReminders({ now: new Date(time.nowMs()), tournament: t ? { name: t.name, date: t.date } : null, backupWeekly: false }), { askPermission }); // no manual backups any more: the weekly backup reminder is never scheduled (and apply() cancels an old one)
     } catch { /* reminders are best-effort and never block the app */ }
   };
   void track(syncReminders(false));
@@ -1130,9 +1129,6 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
           ...(prof?.settings ?? {}), touch_move_strict: next.touchMoveDefault,
           shock_injection_rate: Math.max(0, Math.min(50, next.shockPct)) / 100, ui,
         }, time.nowIso());
-        // FR-DATA-02: switching the weekly backup reminder on / off re-plans the notification (the OS permission is asked
-        // only when the player turns it ON).
-        if (patch.backupReminderWeekly !== undefined && patch.backupReminderWeekly !== cur.backupReminderWeekly) await syncReminders(patch.backupReminderWeekly);
         return readSettings();
       },
       async engineStatus() {

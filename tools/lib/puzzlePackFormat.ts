@@ -3,7 +3,7 @@
 //
 // Files (served from the app's static assets, `app/public/packs/` → `<webroot>/packs/`):
 //   puzzles.manifest.json   PuzzlePackManifest (below), small, fetched first
-//   puzzles.ndjson.gz       gzip of newline-delimited JSON; ONE JSON ARRAY PER LINE, column order = PACK_COLUMNS:
+//   puzzles.ndjson.gzpack   (bundled name; NOT .gz: Android asset merging gunzips .gz assets) gzip of newline-delimited JSON; ONE JSON ARRAY PER LINE, column order = PACK_COLUMNS:
 //     [puzzle_id, fen, moves "m1 m2 …" (UCI, [0] is the opponent's setup move), rating, rating_deviation,
 //      popularity, nb_plays, themes "t1 t2 …", opening_tags "o1 o2 …", game_url ("" when none)]
 // The importer feeds table `puzzles` (+ `puzzle_themes`, `puzzle_openings`) of 001_initial.sql.

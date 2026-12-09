@@ -1,0 +1,3 @@
+- Puzzles now load on your phone (Today, Puzzles and Warm-up).
+- A cleaner update screen.
+- Your games and progress stay on your phone when the app updates.

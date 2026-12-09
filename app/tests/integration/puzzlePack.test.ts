@@ -61,6 +61,12 @@ describe('puzzle pack import (app)', () => {
     expect(await count(db, 'puzzles')).toBe(5);
   });
 
+  it('a manifest file that is missing from the app gives a clear error naming the file and writes nothing', async () => {
+    const db = await freshDb();
+    await expect(importBundledPuzzlePack(db, source({ 'packs/puzzles.manifest.json': manifestText }))).rejects.toThrow(/puzzles\.ndjson\.gz is listed in the manifest but missing from the app.*neutral extension/);
+    expect(await count(db, 'puzzles')).toBe(0);
+  });
+
   it('tolerates a missing manifest and an HTML fallback page (no pack shipped)', async () => {
     const db = await freshDb();
     expect(await importBundledPuzzlePack(db, source({}))).toEqual({ status: 'NO_PACK', puzzles: 0, packId: null });

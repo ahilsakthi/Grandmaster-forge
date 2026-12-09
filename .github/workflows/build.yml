@@ -101,6 +101,17 @@ jobs:
         working-directory: android
         run: ./gradlew --no-daemon --stacktrace assembleRelease
 
+      - name: Gate - APK asset check (puzzle pack, if bundled, must match its manifest exactly)
+        # Unzips the built APKs. These push builds bundle no puzzle pack (only release.yml builds one), so an absent manifest is
+        # allowed (--optional); a manifest that IS present must have every listed file, with the exact size and SHA-256.
+        # preview.yml re-publishes the debug APK built here unchanged, so this covers the preview download too.
+        run: |
+          set -euo pipefail
+          for apk in android/app/build/outputs/apk/debug/*.apk android/app/build/outputs/apk/release/*.apk; do
+            echo "== $apk"
+            node tools/verify_apk_assets.mjs "$apk" --optional
+          done
+
       - name: Upload APKs
         uses: actions/upload-artifact@v4.6.2
         with:

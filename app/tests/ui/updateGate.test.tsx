@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from '../../src/App';
 import { createDemoServices } from '../../src/ui/demoServices';
+import { plainNotes } from '../../src/screens/Update/UpdateGate';
 import { resetUiStores } from '../../src/ui/stores';
 import type { AppUpdatePhase, AppUpdateService, AppUpdateStatus } from '../../src/ui/services';
 import { openSqlJsDb } from '../../src/data/sqljsDb';
@@ -36,11 +37,13 @@ test('no update service (browser demo): no update screen', async () => {
 });
 
 test('newer version, online, idle: full-screen Update now that cannot be dismissed', async () => {
-  const f = fake({ gate: 'BLOCK', versionName: 'v1.2.0', notes: '## New\n- faster', sizeMb: 70 });
+  const f = fake({ gate: 'BLOCK', versionName: 'v1.2.0', notes: "## What's new\n- **Faster** puzzles\n\n## For developers\nInstall the APK", sizeMb: 70 });
   render(<App services={withUpdate(f.svc)} />);
   const dlg = await screen.findByRole('alertdialog');
   expect(dlg.textContent).toMatch(/Version v1\.2\.0 · 70 MB/);
   expect(dlg.textContent).not.toMatch(/[#*]/);
+  expect(dlg.textContent).toMatch(/Faster puzzles/);
+  expect(dlg.textContent).not.toMatch(/developers|Install the APK/);
   expect(screen.queryByRole('button', { name: /later|skip|close|not now/i })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Update now' }));
   await waitFor(() => expect(f.calls).toContain('start'));
@@ -176,4 +179,26 @@ describe('real services: update policy wiring', () => {
     });
     expect(H.services.appUpdate).toBeUndefined();
   });
+});
+
+const OLD_BODY = `Install the **arm64-v8a** APK on your phone (see docs/SIDELOAD.md), then run docs/SMOKE_TEST.md.
+Source code (GPLv3, includes Stockfish): https://github.com/x/y/tree/v1.0.6
+SHA-256 checksums are in SHA256SUMS.txt.`;
+
+test('old developer-style release notes (install steps, checksums, source link) show nothing', async () => {
+  expect(plainNotes(OLD_BODY)).toEqual([]);
+  const f = fake({ gate: 'BLOCK', versionName: 'v1.0.6', notes: OLD_BODY, sizeMb: 40 });
+  render(<App services={withUpdate(f.svc)} />);
+  const dlg = await screen.findByRole('alertdialog');
+  expect(dlg.textContent).toMatch(/Update available/);
+  expect(dlg.textContent).toMatch(/Version v1\.0\.6 · 40 MB/);
+  expect(dlg.textContent).not.toMatch(/APK|SIDELOAD|SHA|GPL|github|checksum|Source code/i);
+  expect(dlg.querySelector('.update-notes')).toBeNull();
+});
+
+test('plainNotes keeps only the friendly What\'s new section and drops developer lines', () => {
+  const body = `## What's new\n- Puzzles now load on every phone\n- Install the APK from github.com/x\n* Cleaner **update** screen\n\n## For developers\n${OLD_BODY}`;
+  expect(plainNotes(body)).toEqual(['Puzzles now load on every phone', 'Cleaner update screen']);
+  expect(plainNotes(undefined)).toEqual([]);
+  expect(plainNotes('## What\u2019s new\n')).toEqual([]);
 });

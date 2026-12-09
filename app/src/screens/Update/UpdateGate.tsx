@@ -7,13 +7,25 @@ import type { AppUpdatePhase, AppUpdateStatus } from '../../ui/services';
 
 const NOTES_MAX = 240;
 
-/** Release notes as a few plain lines (markdown marks removed), capped so the screen stays short. */
-function plainNotes(raw: string | undefined): string[] {
+/** Developer / install boilerplate that must never reach a player, even inside a "What's new" section. */
+const DEV_WORDS = /\b(apk|sideload|sha-?256|checksums?|source code|gpl|github|smoke ?test|arm64|abi|docs\/|https?:|www\.)/i;
+
+/**
+ * The short, friendly "What's new" part of a GitHub release body, as a few plain lines. ONLY the section headed
+ * "What's new" is shown (release.yml writes it); a body without one (including old developer-style notes: install steps,
+ * checksums, source-code links) shows nothing at all. Markdown marks are removed and developer lines are dropped.
+ */
+export function plainNotes(raw: string | undefined): string[] {
   if (!raw) return [];
-  const lines = raw.split(/\r?\n/).map((l) => l.replace(/^\s*[-*+]\s+/, '').replace(/[#*_`>\[\]]/g, '').replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const all = raw.split(/\r?\n/);
+  const start = all.findIndex((l) => /^\s{0,3}#{1,6}\s*what['\u2019]?s\s+new\b/i.test(l));
+  if (start < 0) return [];
+  const body: string[] = [];
+  for (const l of all.slice(start + 1)) { if (/^\s{0,3}#{1,6}\s/.test(l)) break; body.push(l); }
+  const lines = body.map((l) => l.replace(/^\s*[-*+]\s+/, '').replace(/[#*_`>\[\]]/g, '').replace(/\s+/g, ' ').trim()).filter((l) => l && !DEV_WORDS.test(l));
   const out: string[] = [];
   let used = 0;
-  for (const l of lines) { if (used + l.length > NOTES_MAX || out.length >= 5) break; out.push(l); used += l.length; }
+  for (const l of lines) { if (used + l.length > NOTES_MAX || out.length >= 4) break; out.push(l); used += l.length; }
   return out;
 }
 
@@ -79,6 +91,7 @@ export function UpdateGate() {
       <div className="update-gate-body">
         <h1 id="update-title">Update available</h1>
         <p className="muted">{status.versionName ? `Version ${status.versionName}` : 'A new version'}{status.sizeMb ? ` · ${status.sizeMb} MB` : ''}</p>
+        {notes.length > 0 && <h2 className="update-notes-title">What&rsquo;s new</h2>}
         {notes.length > 0 && <ul className="update-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
         {downloading && (
           <div className="update-progress" role="progressbar" aria-label="Downloading update" {...(pct !== null ? { 'aria-valuenow': pct, 'aria-valuemin': 0, 'aria-valuemax': 100 } : {})}>

@@ -39,14 +39,12 @@ Tick each box. Times are a guide.
 - [ ] Switch on airplane mode. Play, a puzzle, an opening drill, the game review (Progress → Game history) and Progress → Detailed stats all still work.
 - [ ] Lichess screens show a banner "… needs internet (Lichess). Everything else keeps working offline." (and the message "Lichess features need internet" if you tap a Lichess action) instead of an error.
 
-## 7. Backup and restore (3 min)
-- [ ] Settings → *Backup & restore* → **Export backup**, save to Google Drive (or Files). The app says "Backup saved: <file name>" only after the file really exists there (if you close the save window it says "Not saved" instead).
-- [ ] Open the backup file's name/size: it is not empty. (Your Lichess sign-in is never inside it.)
-- [ ] Settings → *Backup & restore* → **Restore from file**, choose the same file: the app says "Backup restored (N games)." and your games, drills and
-      puzzle history are unchanged.
-- [ ] **Uninstall, reinstall, restore:** with the backup file saved outside the app, uninstall the app, install the
-      same release APK again, open it and use **Restore from file**. Games, drills and puzzle history are back.
-      (Lichess sign-in is *not* restored; that is intended.)
+## 7. Updates keep your data (3 min)
+There is no manual backup or restore any more: your data lives in the app's private storage and stays through every in-app update.
+- [ ] Settings shows no *Backup & restore* card and no export / restore buttons.
+- [ ] Note your games, puzzle history and rating. When an update is offered, tap **Update now** and install it over the app (never uninstall). After it opens, all of it is still there.
+- [ ] The update screen shows a version, a size and at most a short "What's new" (no install steps, checksums or links).
+- [ ] Today / Puzzles show puzzles (the bundled puzzle pack was imported); no "Puzzles could not be prepared" message.
 
 ## 8. Delete all data (1 min)
 - [ ] Only if you are signed in to Lichess: Settings → **Delete all data…** → type DELETE → confirm.

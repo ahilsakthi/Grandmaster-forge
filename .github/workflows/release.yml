@@ -210,6 +210,17 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/release.jks"
 
+      - name: Gate - the built APKs must contain the puzzle pack exactly as its manifest says
+        # v1.0.6 shipped with no puzzles: Android's asset merging gunzipped puzzles.ndjson.gz into puzzles.ndjson and nothing
+        # looked inside the real APK. This unzips each built APK and checks the manifest, every file it lists (exact path),
+        # and each file's byte size and SHA-256. NOT optional here: a release without its puzzle pack must fail.
+        run: |
+          set -euo pipefail
+          for apk in android/app/build/outputs/apk/release/*-release.apk; do
+            echo "== $apk"
+            node tools/verify_apk_assets.mjs "$apk"
+          done
+
       - name: Verify signature and collect assets
         env:
           EXPECTED_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
@@ -266,6 +277,20 @@ jobs:
             echo "::error::versionCode $APK_CODE is not greater than the previous release ($PREV). Phones would refuse or skip this update; bump the tag."; exit 1
           fi
 
+      - name: Write the user-facing "What's new" text (from docs/WHATS_NEW.md) for the publish job
+        run: |
+          set -euo pipefail
+          mkdir -p release-notes
+          if [ -s docs/WHATS_NEW.md ]; then cp docs/WHATS_NEW.md release-notes/whats_new.md; else echo "- Improvements and fixes." > release-notes/whats_new.md; fi
+
+      - name: Upload release notes for the publish job
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: release-notes
+          path: release-notes/whats_new.md
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Upload release assets for the publish job
         uses: actions/upload-artifact@v4.6.2
         with:
@@ -287,17 +312,29 @@ jobs:
           name: release-assets
           path: release-assets
 
+      - name: Download release notes
+        uses: actions/download-artifact@v4.3.0
+        with:
+          name: release-notes
+          path: release-notes
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cat > notes.md <<NOTES
-          Install the **arm64-v8a** APK on your phone (see docs/SIDELOAD.md), then run docs/SMOKE_TEST.md.
-          Source code (GPLv3, includes Stockfish): https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}
-          SHA-256 checksums are in SHA256SUMS.txt.
-          NOTES
+          # The in-app update screen shows ONLY the "## What's new" section (app/src/screens/Update/UpdateGate.tsx, plainNotes).
+          # Keep that section short, friendly and free of install / checksum / source-code talk; that goes under "For developers".
+          {
+            echo "## What's new"
+            cat release-notes/whats_new.md
+            echo
+            echo "## For developers"
+            echo "Install the **arm64-v8a** APK on your phone (see docs/SIDELOAD.md), then run docs/SMOKE_TEST.md."
+            echo "Source code (GPLv3, includes Stockfish): https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}"
+            echo "SHA-256 checksums are in SHA256SUMS.txt."
+          } > notes.md
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" release-assets/* --clobber
           else

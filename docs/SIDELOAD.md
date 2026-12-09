@@ -10,15 +10,15 @@ about five minutes. You need an Android 10 (or newer) phone.
 Open `https://github.com/ahilsakthi/grandmaster-forge/releases/tag/preview` on your phone and tap
 **grandmaster-forge-preview-arm64-v8a.apk**, then follow steps 4-7 below. This is a debug-signed test build, refreshed
 after every green build. It will not take in-app updates from signed releases: when the first signed release exists,
-export a backup, uninstall the test build, install the signed one, then restore the backup.
+the test build and the signed release use different signing keys, so Android cannot update one into the other: uninstall the test build first (its data is removed with it), then install the signed one. After that, every in-app update keeps your data.
 
 ## First install
 
-1. **Back up first (only if you already have the app).** Open the app → Settings → *Backup & restore* → **Export backup**, and save the file somewhere safe (for example Google Drive).
+1. **Updating an app you already have?** Do not uninstall: install the new file over it and your data stays.
 2. On your phone, open the project's **Releases** page:
    `https://github.com/ahilsakthi/grandmaster-forge/releases`
 3. Under the newest release, tap the file whose name ends in **`-arm64-v8a.apk`**.
-   (Ignore files marked `EMULATOR-ONLY` and the puzzle pack file — the app fetches the pack itself.)
+   (Ignore files marked `EMULATOR-ONLY` and any other file; the puzzle pack is already inside the APK.)
 4. Your browser may warn that "this type of file can harm your device". Tap **Download anyway**. The file
    comes from the project's own public build machine.
 5. When the download finishes, tap **Open**. If Android says installing from this source is not allowed,
@@ -48,19 +48,17 @@ existing app (do not uninstall first).
 
 ## Moving to a new phone
 
-1. Old phone: Settings → *Backup & restore* → **Export backup** (choose Google Drive or another place you can reach).
-2. New phone: install the app (steps above), then Settings → *Backup & restore* → **Restore from file** and pick that file.
-3. Sign in to Lichess again — your Lichess sign-in is never stored in backups, on purpose.
+The app keeps everything on the phone it is installed on and has no backup or restore button, so progress does not move between phones. On the new phone, install the app and sign in to Lichess again (your Lichess games re-import).
 
 ## Checking that the file is genuine (optional, recommended)
 
 Each release lists SHA-256 checksums in `SHA256SUMS.txt`. The release APK is signed with the project's one signing key;
 its certificate fingerprint is recorded in the release build log ("Signing certificate SHA-256") and, once set,
 in the repository variable `ANDROID_CERT_SHA256`. If a future update refuses to install over your app with a
-"signatures do not match" message, do not uninstall: back up first and ask the sponsor.
+"signatures do not match" message, do not uninstall (that would delete your data): ask the sponsor.
 
 ## If something goes wrong
 
-- *"App not installed"* (also during an in-app update): you probably have a test build installed. Back up (**Export backup**), uninstall it, install the release, then **Restore from file**.
+- *"App not installed"* (also during an in-app update): you probably have a test build installed. Uninstall the test build (this removes its data), then install the release.
 - *Install button greyed out*: close any screen-dimming or bubble apps (they block the install button), then retry.
 - Anything else: note what you tapped and what you saw, and send it to the sponsor.
