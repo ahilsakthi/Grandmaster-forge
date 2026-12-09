@@ -283,6 +283,8 @@ export interface TrainingServices {
   repertoire: {
     list(): Promise<ArsenalSummary[]>;
     importPgn(arsenalId: string, pgn: string): Promise<ArsenalSummary>;
+    /** Puts back any starter opening slot that is empty (from the verified bundled briefings); returns how many lines were added. */
+    restoreStarters(): Promise<number>;
   };
   srs: {
     buildSession(): Promise<SrsSession>;

@@ -93,7 +93,9 @@ function Shell() {
       <UpdateGate />
       <main className={`app-main${locked ? ' is-locked' : ''}`} key={`${route}:${params.gameId ?? ''}`}>
         {parent && !locked && (
-          <button type="button" className="back-link" onClick={() => go(parent.back ?? parent.tab)}><Icon name="back" />{parent.label}</button>
+          <div className="topbar">
+            <button type="button" className="back-link" onClick={() => go(parent.back ?? parent.tab)}><Icon name="back" />{parent.label}</button>
+          </div>
         )}
         <Current />
       </main>

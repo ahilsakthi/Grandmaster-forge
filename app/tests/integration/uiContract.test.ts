@@ -24,7 +24,7 @@ async function boot(exported: Array<{ name: string; text: string }> = []) {
     db, engine: new EngineBridge({ wasm: async () => eng }), secrets: new MemorySecretStore(), time, ids,
     http: { async request() { return { status: 404, headers: {}, body: '' }; } }, connectivity: { isOnline: async () => false },
     openBytes: (b) => openSqlJsDb(b), timers: { setInterval: () => 1, clearInterval: () => undefined },
-    benchmarkOptions: { nodes: 20_000, maxMs: 2000 }, analyseOnStart: false, maintenanceOnStart: false,
+    benchmarkOptions: { nodes: 20_000, maxMs: 2000 }, analyseOnStart: false, maintenanceOnStart: false, starterRepertoires: false,
     exportFile: async (bytes, fileName) => { exported.push({ name: fileName, text: new TextDecoder().decode(bytes) }); return { ok: true, via: 'share' }; },
   };
   const H = await createRealServices(deps);

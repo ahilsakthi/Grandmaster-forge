@@ -107,13 +107,15 @@ export interface RealServicesDeps {
   lichessClientId?: string;
   /** Seeds shipped content on start-up, after restore and after deleteAllData. Default: data/seedContent (generated bundle). */
   seedContent?: (db: Db) => Promise<unknown>;
+  /** false = start with empty My-openings slots (tests). Default true: the slots are filled from the verified briefings (PM-23). */
+  starterRepertoires?: boolean;
   /** Long-lived NDJSON streams for the Board API (bot sparring). Without it bot sparring reports itself unavailable. */
   stream?: NdjsonStreamClient;
   benchmarkOptions?: Omit<BenchmarkOptions, 'time'>;
   /** Kick off background analysis of pending games at start-up (default true). */
   analyseOnStart?: boolean;
   /** Where the bundled puzzle pack is read from (C-3). Omitted ⇒ no first-run import. */
-  puzzlePack?: { source: PackSource; batchRows?: number };
+  puzzlePack?: { source: PackSource; batchRows?: number; /** Start the import this many ms after start-up so first paint and the first taps are never competing with it. */ deferMs?: number };
   /** Local notifications for tournament / weekly-backup reminders (H-10). Omitted ⇒ no reminders. */
   reminders?: ReminderScheduler;
   /** Saves / shares a file through the native layer (platform/backupShare.exportFile). Omitted ⇒ file exports report failure. */
@@ -196,7 +198,7 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
   const profileRepo = new PlayerProfileRepo(db);
   await cal.ensureProfile(db, time);
   // Shipped, build-verified content (FR-MID-08): idempotent, so this is cheap after the first launch.
-  const seed = deps.seedContent ?? ((d: Db) => seedShippedContent(d, { time }));
+  const seed = deps.seedContent ?? ((d: Db) => seedShippedContent(d, { time, starters: deps.starterRepertoires !== false }));
   try { await seed(db); } catch { /* content stays empty; training screens show "no exercises" rather than failing start-up */ }
 
   // ---------------------------------------------------------------- Lichess (single global queue)
@@ -610,7 +612,11 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
     }).finally(() => { packRun = null; });
     return track(packRun);
   };
-  void startPuzzlePackImport();
+  if (deps.puzzlePack?.deferMs) {
+    // Show "preparing" from the first frame, but start the heavy work only after the UI has been painted and is idle.
+    setPack({ status: 'IMPORTING', imported: 0, total: 0 });
+    setTimeout(() => { void startPuzzlePackImport(); }, deps.puzzlePack.deferMs);
+  } else void startPuzzlePackImport();
 
   // ---------------------------------------------------------------- reminders (H-10)
   const syncReminders = async (askPermission = false): Promise<void> => {

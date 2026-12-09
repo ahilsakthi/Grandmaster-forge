@@ -5,7 +5,7 @@ import { useAsync, useOnline } from '../../ui/hooks';
 import { useServices } from '../../ui/ServicesContext';
 import { useStartGame } from '../../ui/useStartGame';
 import type { EndgamePosition } from '../../ui/services';
-import { Card, ErrorNote, Loading, OfflineBanner, Screen, Stat, Tabs } from '../../components/common/ui';
+import { Card, EmptyState, ErrorNote, Loading, OfflineBanner, Screen, Stat, Tabs } from '../../components/common/ui';
 import { useNav } from '../../ui/stores';
 
 type Tab = 'curriculum' | 'torture' | 'decomposition' | 'sparring';
@@ -20,9 +20,9 @@ export function EndgamesScreen() {
         { id: 'curriculum', label: 'Positions' }, { id: 'torture', label: 'Perfect play' }, { id: 'decomposition', label: 'From your games' }, { id: 'sparring', label: 'Your results' },
       ]} />
       {tab === 'curriculum' && <Curriculum />}
-      {tab === 'torture' && <Torture />}
+      {tab === 'torture' && <Torture onTab={setTab} />}
       {tab === 'decomposition' && <Decomposition />}
-      {tab === 'sparring' && <Sparring />}
+      {tab === 'sparring' && <Sparring onTab={setTab} />}
     </Screen>
   );
 }
@@ -44,7 +44,7 @@ function Curriculum() {
   return (
     <>
       <ErrorNote error={c.error} />
-      {c.data?.length === 0 && <p className="muted">No endgame lessons are installed.</p>}
+      {c.data?.length === 0 && <EmptyState title="No endgame positions available" action="Open Middlegames instead" onAction={() => useNav.getState().go('middlegame')} />}
       {c.data?.map((p) => (
         <Card key={p.id} title={p.title}>
           <p className="small">{p.goal === 'WIN' ? 'Goal: win' : 'Goal: hold the draw'} · {p.pieces} pieces · <span className="chip-static">{VERIFIED[p.verification]}</span>
@@ -57,7 +57,7 @@ function Curriculum() {
   );
 }
 
-function Torture() {
+function Torture({ onTab }: { onTab(t: Tab): void }) {
   const s = useServices();
   const online = useOnline();
   const t = useAsync(() => s.training.endgames.torture(), [online]);
@@ -66,7 +66,7 @@ function Torture() {
     <>
       <OfflineBanner online={online} feature="Exact tablebase feedback for new positions" />
       <ErrorNote error={t.error} />
-      {t.data && t.data.positions.filter((p) => p.available).length === 0 && <p className="muted">Needs internet for new positions.</p>}
+      {t.data && t.data.positions.filter((p) => p.available).length === 0 && <EmptyState title="These positions need internet" action="Open the endgame positions" onAction={() => onTab('curriculum')} />}
       {t.data?.positions.map((p) => (
         <Card key={p.id} title={p.title}>
           <p className="small">{p.pieces} pieces · {p.available ? (t.data!.online ? 'live tablebase' : 'pre-verified (offline)') : 'needs internet'}</p>
@@ -81,7 +81,7 @@ function Decomposition() {
   const s = useServices();
   const d = useAsync(() => s.training.endgames.decompositionNext(), []);
   if (d.loading) return <Loading />;
-  if (!d.data) return <p className="muted">No endgames from your games yet.</p>;
+  if (!d.data) return <EmptyState title="No endgames from your games yet" action="Play a game" onAction={() => useNav.getState().go('play')} />;
   const st = d.data.step;
   return (
     <Card title={d.data.title}>
@@ -92,7 +92,7 @@ function Decomposition() {
   );
 }
 
-function Sparring() {
+function Sparring({ onTab }: { onTab(t: Tab): void }) {
   const s = useServices();
   const m = useAsync(() => s.training.endgames.sparring(), []);
   if (m.loading) return <Loading />;
@@ -100,6 +100,8 @@ function Sparring() {
   const pct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);
   return (
     <Card title="Practical endgame sparring">
+      {m.data.games === 0 && <p className="muted small">No endgame games yet.</p>}
+      {m.data.games === 0 && <button type="button" className="btn btn-primary btn-big" onClick={() => onTab('curriculum')}>Practise an endgame</button>}
       <div className="stats">
         <Stat label="Games" value={m.data.games} /><Stat label="Wins converted" value={pct(m.data.conversionRate)} />
         <Stat label="Moves to convert" value={m.data.avgConversionMoves ?? '—'} /><Stat label="Draws held" value={pct(m.data.fortressRate)} />

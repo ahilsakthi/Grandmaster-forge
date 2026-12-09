@@ -11,7 +11,9 @@
 //    tablebase check is still pending are never written there, so the curriculum labels them engine/literature-verified.
 import generated from '../generated/content.json';
 import type { Db, TimeSource } from '../shared/platform';
-import { systemTime } from '../shared/platform';
+import { cryptoIds, systemTime } from '../shared/platform';
+import { createRepertoire, importRepertoirePgn, type Coverage } from '../domain/srsScheduler';
+import type { ArsenalType } from '../domain/calibration';
 
 export const CONTENT_SIGN_OFF = 'CLAUDE+ENGINE_VERIFIED';
 const PUBLISHABLE_STATUS = new Set(['PASS', 'PASS_PENDING_TABLEBASE']);
@@ -34,7 +36,7 @@ export interface SeedBundle {
 export interface SeedReport {
   generatedAt: string; skippedUnchanged: boolean;
   contentItems: number; published: number; unpublished: string[];
-  middlegameExercises: number; tablebaseRows: number; briefingsAttached: number;
+  middlegameExercises: number; tablebaseRows: number; briefingsAttached: number; starterRepertoires?: number;
 }
 
 const SEED_EVENT = 'CONTENT_SEEDED';
@@ -61,7 +63,7 @@ const normFen = (fen: string) => fen.trim().split(/\s+/).slice(0, 4).join(' ');
  * Seeds (or refreshes) shipped content. Skips the work when the same bundle was already seeded and the tables are
  * intact. Pass `force` to re-apply anyway.
  */
-export async function seedContent(db: Db, opts: { bundle?: SeedBundle; time?: TimeSource; force?: boolean } = {}): Promise<SeedReport> {
+export async function seedContent(db: Db, opts: { bundle?: SeedBundle; time?: TimeSource; force?: boolean; /** false = do not fill the My-openings slots (tests that build their own repertoires). Default true. */ starters?: boolean } = {}): Promise<SeedReport> {
   const bundle = opts.bundle ?? bundled;
   const time = opts.time ?? systemTime;
   const publishable = bundle.content_items.filter(isPublishable);
@@ -78,6 +80,8 @@ export async function seedContent(db: Db, opts: { bundle?: SeedBundle; time?: Ti
       report.skippedUnchanged = true;
       report.middlegameExercises = Number((await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM middlegame_exercises'))?.c ?? 0);
       report.tablebaseRows = Number((await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM tablebase_verified'))?.c ?? 0);
+      report.starterRepertoires = opts.starters === false ? 0 : await seedStarterRepertoires(db, { time });
+      if (report.starterRepertoires > 0) report.briefingsAttached = await attachOpeningBriefings(db);
       return report;
     }
   }
@@ -124,8 +128,73 @@ export async function seedContent(db: Db, opts: { bundle?: SeedBundle; time?: Ti
       [`seed-${time.nowMs()}-${Math.random().toString(36).slice(2, 8)}`, SEED_EVENT,
         JSON.stringify({ generatedAt: bundle.generated_at, published: report.published, exercises: report.middlegameExercises, tablebase: report.tablebaseRows }), time.nowIso()]);
   });
+  report.starterRepertoires = opts.starters === false ? 0 : await seedStarterRepertoires(db, { time });
   report.briefingsAttached = await attachOpeningBriefings(db);
   return report;
+}
+
+// ------------------------------------------------------------------------------------------ starter repertoires
+/**
+ * Sponsor-delegated decision (PM-23): which verified opening briefing fills which "My openings" slot on a fresh install.
+ * One bundled, engine-verified briefing per slot; the player can change them later. Briefings not listed here stay
+ * available as Practice material through their briefing text only.
+ */
+export const STARTER_SLOTS: Record<string, { type: ArsenalType; coverage: Coverage; name: string }> = {
+  'briefing-ruy-lopez-closed': { type: 'CLASSICAL_PRIMARY', coverage: 'WHITE_ALL', name: 'Ruy Lopez, Closed' },
+  'briefing-italian-giuoco-piano': { type: 'SHARP_MUST_WIN', coverage: 'WHITE_ALL', name: 'Italian Game, Giuoco Piano' },
+  'briefing-london-system': { type: 'BULLETPROOF_SOLID', coverage: 'WHITE_ALL', name: 'London System' },
+  'briefing-english-four-knights': { type: 'SURPRISE_SIDELINE', coverage: 'WHITE_ALL', name: 'English, Four Knights' },
+  'briefing-caro-kann-classical': { type: 'CLASSICAL_PRIMARY', coverage: 'BLACK_VS_E4', name: 'Caro-Kann, Classical' },
+  'briefing-sicilian-najdorf': { type: 'SHARP_MUST_WIN', coverage: 'BLACK_VS_E4', name: 'Sicilian, Najdorf' },
+  'briefing-petroff-main': { type: 'BULLETPROOF_SOLID', coverage: 'BLACK_VS_E4', name: 'Petroff Defence' },
+  'briefing-accelerated-dragon-maroczy': { type: 'SURPRISE_SIDELINE', coverage: 'BLACK_VS_E4', name: 'Accelerated Dragon' },
+  'briefing-nimzo-indian-rubinstein': { type: 'CLASSICAL_PRIMARY', coverage: 'BLACK_VS_D4_C4_NF3', name: 'Nimzo-Indian, Rubinstein' },
+  'briefing-kings-indian-classical': { type: 'SHARP_MUST_WIN', coverage: 'BLACK_VS_D4_C4_NF3', name: 'King\'s Indian, Classical' },
+  'briefing-slav-main-line': { type: 'BULLETPROOF_SOLID', coverage: 'BLACK_VS_D4_C4_NF3', name: 'Slav Defence' },
+  'briefing-dutch-stonewall': { type: 'SURPRISE_SIDELINE', coverage: 'BLACK_VS_D4_C4_NF3', name: 'Dutch, Stonewall' },
+};
+const STARTER_EVENT = 'STARTER_REPERTOIRES_SEEDED';
+
+function sanLineToPgn(eco: string | undefined, sans: string[]): string {
+  let out = eco ? `[ECO "${eco}"]\n\n` : '\n';
+  sans.forEach((san, i) => { out += `${i % 2 === 0 ? `${i / 2 + 1}. ` : ''}${san} `; });
+  return `${out.trim()} *\n`;
+}
+
+/**
+ * Fills the "My openings" slots from the verified bundled opening briefings (BRD FR-OPEN-01 / D-08). Runs once per install
+ * (an audit row marks it); it never touches a repertoire the player already has. Each starter line is the briefing's
+ * main line up to its key position plus the engine-verified move, so Practice has real cards from day one.
+ * Returns the number of repertoires created.
+ */
+export async function seedStarterRepertoires(db: Db, opts: { time?: TimeSource; force?: boolean } = {}): Promise<number> {
+  const time = opts.time ?? systemTime;
+  if (!opts.force) {
+    const done = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM audit_log WHERE event = ?', [STARTER_EVENT]);
+    if (Number(done?.c ?? 0) > 0) return 0;
+    const have = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM repertoires');
+    if (Number(have?.c ?? 0) > 0) return 0;
+  }
+  const rows = await db.all<{ id: string; body: string }>("SELECT id, body FROM content_items WHERE published = 1 AND content_type = 'ANNOTATION'");
+  let created = 0;
+  for (const r of rows) {
+    const slot = STARTER_SLOTS[r.id];
+    if (!slot) continue;
+    let b: { kind?: string; eco_codes?: string[]; player_side?: 'WHITE' | 'BLACK'; positions?: Array<{ origin_line?: string[]; best_move?: string }> };
+    try { b = JSON.parse(r.body); } catch { continue; }
+    const pos = b.positions?.[0];
+    if (b.kind !== 'OPENING_BRIEFING' || !b.player_side || !pos?.origin_line?.length || !pos.best_move) continue;
+    const exists = await db.get<{ id: string }>('SELECT id FROM repertoires WHERE coverage = ? AND arsenal_type = ? AND name = ?', [slot.coverage, slot.type, slot.name]);
+    if (exists) continue;
+    const id = await createRepertoire(db, cryptoIds, time, { name: slot.name, color: b.player_side, coverage: slot.coverage, arsenalType: slot.type, description: 'Starter line from the verified opening briefings' });
+    const eco = b.eco_codes?.[0]?.split('-')[0];
+    const imp = await importRepertoirePgn(db, cryptoIds, time, id, sanLineToPgn(eco, [...pos.origin_line, pos.best_move]));
+    if (imp.nodesAdded === 0 || imp.skippedMoves > 0) await db.run('DELETE FROM repertoires WHERE id = ?', [id]); // never keep a broken line
+    else created++;
+  }
+  await db.run('INSERT INTO audit_log (id, event, detail, created_at) VALUES (?, ?, ?, ?)',
+    [`starter-${time.nowMs()}-${Math.random().toString(36).slice(2, 8)}`, STARTER_EVENT, JSON.stringify({ created }), time.nowIso()]);
+  return created;
 }
 
 // ------------------------------------------------------------------------------------------------ opening briefings

@@ -9,7 +9,7 @@ import { useNav } from '../../ui/stores';
 import { FINISH_RULES, useOnceWhen, useStepCompletion } from '../../ui/useStepCompletion';
 import type { ArsenalSummary, Coverage, Dossier, NoveltyJobStatus, SrsCard, StudySyncView } from '../../ui/services';
 import { DrillBoard } from '../../components/board/DrillBoard';
-import { Card, ErrorNote, Loading, OfflineBanner, Screen, Tabs } from '../../components/common/ui';
+import { Card, EmptyState, ErrorNote, Loading, OfflineBanner, Screen, Tabs } from '../../components/common/ui';
 
 type Tab = 'arsenals' | 'srs' | 'debrief' | 'novelty' | 'scouting';
 const ARSENAL_NAME = { CLASSICAL_PRIMARY: 'Main (Classical)', SHARP_MUST_WIN: 'Aggressive (must-win)', BULLETPROOF_SOLID: 'Safe (solid)', SURPRISE_SIDELINE: 'Surprise' } as const;
@@ -24,27 +24,35 @@ export function OpeningsScreen() {
         { id: 'arsenals', label: 'My openings' }, { id: 'srs', label: 'Practice' }, { id: 'debrief', label: 'After games' },
         { id: 'novelty', label: 'New ideas' }, { id: 'scouting', label: 'Opponent prep' },
       ]} />
-      {tab === 'arsenals' && <Arsenals />}
-      {tab === 'srs' && <SrsSessionView />}
-      {tab === 'debrief' && <Debrief />}
+      {tab === 'arsenals' && <Arsenals onTab={setTab} />}
+      {tab === 'srs' && <SrsSessionView onTab={setTab} />}
+      {tab === 'debrief' && <Debrief onTab={setTab} />}
       {tab === 'novelty' && <NoveltyLab />}
       {tab === 'scouting' && <Scouting />}
     </Screen>
   );
 }
 
-function Arsenals() {
+function Arsenals({ onTab }: { onTab(t: Tab): void }) {
   const s = useServices();
   const list = useAsync(() => s.training.repertoire.list(), []);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   if (list.loading) return <Loading />;
-  const by = (c: Color) => (list.data ?? []).filter((a) => a.color === c);
+  const all = list.data ?? [];
+  const by = (c: Color) => all.filter((a) => a.color === c);
+  const due = all.reduce((n, a) => n + a.dueCount, 0);
+  const restore = async () => {
+    setBusy(true); setError(null);
+    try { const n = await s.training.repertoire.restoreStarters(); if (n === 0) setError('No starter lines are available in this build.'); list.reload(); } catch (e) { setError(errorText(e)); } finally { setBusy(false); }
+  };
   const group = (c: Color) => {
     const types = Object.keys(ARSENAL_NAME) as (keyof typeof ARSENAL_NAME)[];
     return types.map((t) => {
       const items = by(c).filter((a) => a.arsenalType === t);
       return (
         <Card key={`${c}-${t}`} title={ARSENAL_NAME[t]}>
-          {items.length === 0 && <p className="muted small">No lines here yet.</p>}
+          {items.length === 0 && <button type="button" className="btn btn-primary btn-block" disabled={busy} onClick={() => void restore()}>Add a starter line</button>}
           {items.map((a) => <ArsenalRow key={a.id} a={a} />)}
         </Card>
       );
@@ -52,11 +60,12 @@ function Arsenals() {
   };
   return (
     <>
-      <ErrorNote error={list.error} />
+      <ErrorNote error={list.error ?? error} />
+      {all.length > 0 && <button type="button" className="btn btn-primary btn-big btn-block" onClick={() => onTab('srs')}>{due > 0 ? `Practise ${due} ${due === 1 ? 'move' : 'moves'} now` : 'Practise your lines'}</button>}
       <h2 className="section-title">White</h2>{group('WHITE')}
       <h2 className="section-title">Black</h2>{group('BLACK')}
       <TrapAlertsCard />
-      <StudySync arsenals={list.data ?? []} />
+      <StudySync arsenals={all} />
     </>
   );
 }
@@ -138,14 +147,14 @@ function ModelGameLinks({ nodeId }: { nodeId: string }) {
 function ArsenalRow({ a }: { a: ArsenalSummary }) {
   return (
     <div className="arsenal-row">
-      <div><strong>{a.name}</strong> <span className="chip-static">{COVERAGE_NAME[a.coverage]}</span></div>
-      <div className="small muted">{a.lineCount} lines · retention {a.retentionPct === null ? '—' : `${a.retentionPct}%`} · {a.dueCount} due · v{a.version}</div>
-      <div className="meter" aria-label={`Retention ${a.retentionPct ?? 0}%`}><span style={{ width: `${a.retentionPct ?? 0}%` }} /></div>
+      <div><strong>{a.name}</strong>{a.color === 'BLACK' && <> <span className="chip-static">{COVERAGE_NAME[a.coverage]}</span></>}</div>
+      <div className="small muted">{a.lineCount} {a.lineCount === 1 ? 'line' : 'lines'}{a.dueCount > 0 ? ` · ${a.dueCount} to practise` : ''}{a.retentionPct === null ? '' : ` · remembered ${a.retentionPct}%`}</div>
+      {a.retentionPct !== null && <div className="meter" role="img" aria-label={`Remembered ${a.retentionPct}%`}><span style={{ width: `${a.retentionPct}%` }} /></div>}
     </div>
   );
 }
 
-function SrsSessionView() {
+function SrsSessionView({ onTab }: { onTab(t: Tab): void }) {
   const s = useServices();
   const sess = useAsync(() => s.training.srs.buildSession(), []);
   const [queue, setQueue] = useState<SrsCard[] | null>(null);
@@ -162,6 +171,9 @@ function SrsSessionView() {
   if (!sess.data) return <ErrorNote error={sess.error} />;
   const q = queue ?? sess.data.cards;
   const card = q[0];
+  if (!card && drilled.current === 0) {
+    return <EmptyState title="Nothing to practise right now" action="See My openings" onAction={() => onTab('arsenals')} />;
+  }
   if (!card) {
     return (
       <Card title="Session complete" tone="ok">
@@ -208,7 +220,7 @@ function SrsSessionView() {
   );
 }
 
-function Debrief() {
+function Debrief({ onTab }: { onTab(t: Tab): void }) {
   const s = useServices();
   const d = useAsync(() => s.training.openings.debriefs(), []);
   const lt = useAsync(() => s.training.openings.lineTestOptions(), []);
@@ -216,7 +228,7 @@ function Debrief() {
   return (
     <>
       <Card title="Opening debriefs">
-        {d.data?.length === 0 && <p className="muted">No games to debrief yet.</p>}
+        {d.data?.length === 0 && <EmptyState bare title="No games to look at yet" action="Play a game" onAction={() => useNav.getState().go('play')} />}
         <ul className="list">
           {d.data?.map((x) => (
             <li key={x.gameId} className="list-static">
@@ -227,7 +239,7 @@ function Debrief() {
         </ul>
       </Card>
       <Card title="Blitz line test">
-        {lt.data?.length === 0 && <p className="muted small">No lines to test yet.</p>}
+        {lt.data?.length === 0 && <EmptyState bare title="No lines to test yet" action="See My openings" onAction={() => onTab('arsenals')} />}
         <ErrorNote error={lt.error} />
         {lt.data?.map((l) => (
           <button key={l.lineId} type="button" className="btn" onClick={() => void start({ mode: 'LINE_TEST', engineProfile: 'LADDER_CLUB_PLUS', playerColor: l.playerColor, timeControl: { initialSec: 180, incrementSec: 2, preset: '3+2' }, startingFen: l.startingFen, lineTestId: l.lineId })}>
@@ -271,7 +283,7 @@ function NoveltyLab() {
       {job.state === 'CANCELLED' && <p className="small muted" role="status">Cancelled. Lines found so far are shown below.</p>}
       {job.state === 'DONE' && !job.complete && <p className="small muted" role="status">Stopped at the lookup limit: the lines below come from the most promising part of the family.</p>}
       <ErrorNote error={error ?? (job.state === 'FAILED' ? job.message : null)} />
-      {res && !running && (res.length === 0 ? <p className="muted">No lines passed the filters.</p> : (
+      {res && !running && (res.length === 0 ? <p className="muted">No lines found. Try another ECO code, for example B90.</p> : (
         <ul className="list">{res.map((l, i) => <li key={i} className="list-static"><code>{l.sanLine.join(' ')}</code> <span className="small">eval {(l.evalCp / 100).toFixed(2)} · scores {l.scorePct}% · {l.games} games</span></li>)}</ul>
       ))}
     </Card>

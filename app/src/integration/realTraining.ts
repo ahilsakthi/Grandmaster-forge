@@ -9,7 +9,7 @@ import * as lab from '../domain/openingsLab';
 import { ecoInSpec } from '../data/seedContent';
 import type { BackgroundJobs } from './backgroundJobs';
 import { NoveltyJobs } from './noveltyJobs';
-import { attachOpeningBriefings } from '../data/seedContent';
+import { attachOpeningBriefings, seedStarterRepertoires } from '../data/seedContent';
 import { buildPdf, type PdfBlock } from '../services/pdfWriter';
 import * as cal from '../domain/calibration';
 import * as wp from '../domain/woodpecker';
@@ -180,16 +180,15 @@ export function createRealTraining(d: RealTrainingDeps): RealTrainingFacade {
   const repertoireSummaries = async (): Promise<ArsenalSummary[]> => {
     const reps = await training.repertoire.list();
     const now = time.nowIso();
-    const out: ArsenalSummary[] = [];
-    for (const r of reps) {
-      const leaves = await db.get<{ c: number }>(
-        'SELECT COUNT(*) AS c FROM repertoire_nodes n WHERE n.repertoire_id = ? AND NOT EXISTS (SELECT 1 FROM repertoire_nodes c WHERE c.parent_id = n.id)', [r.id]);
-      const due = await db.get<{ c: number }>(
-        'SELECT COUNT(*) AS c FROM repertoire_nodes WHERE repertoire_id = ? AND is_player_move = 1 AND srs_next_review_at <= ?', [r.id, now]);
-      out.push({ id: r.id, name: r.name, color: r.color, coverage: r.coverage, arsenalType: r.arsenal_type, lineCount: Number(leaves?.c ?? 0),
-        retentionPct: r.retention_pct, dueCount: Number(due?.c ?? 0), version: r.version });
-    }
-    return out;
+    // Two grouped queries for all sets (a query per set made the Openings screen slow to open, PM-24).
+    const leaves = await db.all<{ rid: string; c: number }>(
+      'SELECT n.repertoire_id AS rid, COUNT(*) AS c FROM repertoire_nodes n WHERE NOT EXISTS (SELECT 1 FROM repertoire_nodes c WHERE c.parent_id = n.id) GROUP BY n.repertoire_id');
+    const due = await db.all<{ rid: string; c: number }>(
+      'SELECT repertoire_id AS rid, COUNT(*) AS c FROM repertoire_nodes WHERE is_player_move = 1 AND srs_next_review_at <= ? GROUP BY repertoire_id', [now]);
+    const leafBy = new Map(leaves.map((x) => [x.rid, Number(x.c)]));
+    const dueBy = new Map(due.map((x) => [x.rid, Number(x.c)]));
+    return reps.map((r) => ({ id: r.id, name: r.name, color: r.color, coverage: r.coverage, arsenalType: r.arsenal_type, lineCount: leafBy.get(r.id) ?? 0,
+      retentionPct: r.retention_pct, dueCount: dueBy.get(r.id) ?? 0, version: r.version }));
   };
 
   const woodpeckerState = async (): Promise<WoodpeckerState> => {
@@ -254,6 +253,11 @@ export function createRealTraining(d: RealTrainingDeps): RealTrainingFacade {
         const s = (await repertoireSummaries()).find((a) => a.id === arsenalId);
         if (!s) throw new Error('Unknown arsenal');
         return s;
+      },
+      async restoreStarters() {
+        const n = await seedStarterRepertoires(db, { time, force: true });
+        if (n > 0) await attachOpeningBriefings(db);
+        return n;
       },
     },
     srs: {

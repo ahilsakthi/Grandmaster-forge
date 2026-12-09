@@ -64,7 +64,7 @@ describe('back and exit paths', () => {
     fireEvent.click(within(nav).getByRole('button', { name: 'Progress' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Game history/ }));
     await screen.findByRole('heading', { level: 1, name: 'Game history' });
-    const links = Array.from(document.querySelectorAll('.app-main > .back-link'));
+    const links = Array.from(document.querySelectorAll('.app-main > .topbar > .back-link'));
     expect(links.length).toBe(1);
     expect(links[0]!.textContent).toBe('Progress');
     fireEvent.click(links[0] as HTMLElement);
@@ -82,7 +82,7 @@ describe('back and exit paths', () => {
     render(<App services={createDemoServices()} />);
     useNav.setState({ route: 'review', params: { gameId: 'sample-1', from: 'play' }, locked: false });
     expect(await screen.findByRole('button', { name: 'All games' })).toBeTruthy();
-    expect(document.querySelector('.app-main > .back-link')?.textContent).toBe('Play');
+    expect(document.querySelector('.app-main > .topbar > .back-link')?.textContent).toBe('Play');
   });
 });
 
