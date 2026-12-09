@@ -1,8 +1,8 @@
-/* Grandmaster Forge — portrait-first phone UI. Light/dark via CSS variables (data-theme overrides system). */
+/* Chess Claude — portrait-first phone UI. Light/dark via CSS variables (data-theme overrides system). */
 :root {
   --bg: #f4f2ee; --surface: #ffffff; --surface-2: #ece8e1; --text: #1b1f22; --muted: #5d6670; --border: #d6d0c6;
-  --primary: #1f6f5c; --primary-text: #ffffff; --danger: #b3261e; --warn: #8a5a00; --warn-bg: #fff3d6; --ok: #1e7b3a; --ok-bg: #e3f4e8;
-  --bad-bg: #fde7e5; --chart: #1f6f5c; --chart-2: #b3261e; --chart-3: #c78a00; --grid: #cfc8bd;
+  --primary: #bf3f00; --primary-hover: #983200; --primary-text: #ffffff; --danger: #b0002a; --on-danger: #ffffff; --warn: #8a5a00; --warn-bg: #fff3d6; --ok: #1e7b3a; --ok-bg: #e3f4e8;
+  --bad-bg: #fde7e5; --chart: #bf3f00; --chart-2: #b0002a; --chart-3: #b07600; --grid: #cfc8bd;
   --tap: 48px; --radius: 14px; --s1: 4px; --s2: 8px; --s3: 16px; --s4: 24px; --s5: 40px;
   /* Safe areas (status bar, cutout, gesture bar). Capacitor 8 SystemBars either passes env() through (WebView 140+) AND injects
      --safe-area-inset-*, or pads the WebView natively and injects 0. max() of the two therefore never double-counts. */
@@ -14,16 +14,16 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
-    --bg: #121617; --surface: #1c2224; --surface-2: #262e31; --text: #eef1f2; --muted: #a3adb3; --border: #34403f;
-    --primary: #4fbf9f; --primary-text: #08201a; --danger: #ff8a80; --warn: #ffd27a; --warn-bg: #3a2f12; --ok: #7fdc9a; --ok-bg: #173323;
-    --bad-bg: #3d1a18; --chart: #4fbf9f; --chart-2: #ff8a80; --chart-3: #ffd27a; --grid: #3b4648;
+    --bg: #161412; --surface: #211d1a; --surface-2: #2d2824; --text: #f3efeb; --muted: #b3a99f; --border: #433a31;
+    --primary: #ff8a3d; --primary-hover: #ffa464; --primary-text: #1a0a00; --danger: #ff7b93; --on-danger: #2a0008; --warn: #ffd27a; --warn-bg: #3a2f12; --ok: #7fdc9a; --ok-bg: #173323;
+    --bad-bg: #3d1a18; --chart: #ff8a3d; --chart-2: #ff7b93; --chart-3: #ffd27a; --grid: #4a4036;
     color-scheme: dark;
   }
 }
 :root[data-theme='dark'] {
-  --bg: #121617; --surface: #1c2224; --surface-2: #262e31; --text: #eef1f2; --muted: #a3adb3; --border: #34403f;
-  --primary: #4fbf9f; --primary-text: #08201a; --danger: #ff8a80; --warn: #ffd27a; --warn-bg: #3a2f12; --ok: #7fdc9a; --ok-bg: #173323;
-  --bad-bg: #3d1a18; --chart: #4fbf9f; --chart-2: #ff8a80; --chart-3: #ffd27a; --grid: #3b4648;
+  --bg: #161412; --surface: #211d1a; --surface-2: #2d2824; --text: #f3efeb; --muted: #b3a99f; --border: #433a31;
+  --primary: #ff8a3d; --primary-hover: #ffa464; --primary-text: #1a0a00; --danger: #ff7b93; --on-danger: #2a0008; --warn: #ffd27a; --warn-bg: #3a2f12; --ok: #7fdc9a; --ok-bg: #173323;
+  --bad-bg: #3d1a18; --chart: #ff8a3d; --chart-2: #ff7b93; --chart-3: #ffd27a; --grid: #4a4036;
   color-scheme: dark;
 }
 
@@ -62,7 +62,8 @@ code { font-family: ui-monospace, monospace; font-size: 0.92em; }
 .btn { min-height: var(--tap); padding: 0 20px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--surface-2); cursor: pointer; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn-primary { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
-.btn-danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+.btn-primary:active { background: var(--primary-hover); border-color: var(--primary-hover); }
+.btn-danger { background: var(--danger); color: var(--on-danger); border-color: var(--danger); }
 .btn-small { min-height: var(--tap); padding: 0 10px; font-size: 0.88rem; }
 .btn-big { min-height: 56px; font-size: 1.05rem; }
 .btn-block { width: 100%; margin: 6px 0; }
@@ -157,7 +158,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .clocks { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 6px 0; }
 .clock { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 6px 12px; border-radius: 10px; background: var(--surface-2); min-height: var(--tap); }
 .clock-active { background: var(--primary); color: var(--primary-text); }
-.clock-low.clock-active { background: var(--danger); color: #fff; }
+.clock-low.clock-active { background: var(--danger); color: var(--on-danger); }
 .clock-time { font-variant-numeric: tabular-nums; font-size: 1.3rem; font-weight: 700; }
 .clock-label { font-size: 0.8rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .clock-frozen { font-size: 0.8rem; color: var(--warn); font-weight: 600; }
@@ -235,7 +236,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
 .chart-bar-neg { fill: var(--chart-2); }
 .chart-area { fill: var(--chart); fill-opacity: 0.25; stroke: var(--chart); stroke-width: 2; }
 .chart-label { fill: var(--muted); font-size: 10px; }
-.chart-pt-ok { fill: var(--chart); fill-opacity: .7; }
+.chart-pt-ok { fill: var(--ok); fill-opacity: .7; }
 .chart-pt-bad { fill: var(--chart-2); }
 .chart-pt-warn { fill: var(--chart-3); }
 .gauge { margin: 0; text-align: center; }
