@@ -1,6 +1,6 @@
 // Today: one big button that picks what to practise (domain/todaySession.ts) and at most three quiet status lines.
 import { pickTodaySession } from '../../domain/todaySession';
-import { useAsync } from '../../ui/hooks';
+import { useAsync, usePuzzlePack } from '../../ui/hooks';
 import { useServices } from '../../ui/ServicesContext';
 import { useNav } from '../../ui/stores';
 import { ErrorNote, Loading, Screen } from '../../components/common/ui';
@@ -9,18 +9,20 @@ import { PuzzlePackBanner } from '../../components/common/PuzzlePackBanner';
 export function TodayScreen() {
   const s = useServices();
   const go = useNav((n) => n.go);
+  const pack = usePuzzlePack();
   const d = useAsync(async () => {
-    const [cal, plan, journal, srs, tour] = await Promise.all([
+    const [cal, plan, journal, srs, tour, puzzle] = await Promise.all([
       s.training.calibration.status(), s.plans.today(), s.training.journal.due(),
       s.training.srs.buildSession().catch(() => ({ cards: [] as unknown[] })), s.plans.tournament().catch(() => null),
+      s.training.tactics.nextPuzzle('LADDER').catch(() => null),
     ]);
-    return { cal, plan, journalDue: journal.length, openingsDue: srs.cards.length, tour };
-  }, []);
+    return { cal, plan, journalDue: journal.length, openingsDue: srs.cards.length, tour, puzzlesAvailable: !!puzzle };
+  }, [pack.status]);
 
   if (d.loading && !d.data) return <Screen title="Today"><Loading /></Screen>;
   if (!d.data) return <Screen title="Today"><ErrorNote error={d.error} /></Screen>;
-  const { cal, plan, journalDue, openingsDue, tour } = d.data;
-  const pick = pickTodaySession({ restDay: plan.restDay, steps: plan.steps, journalDue, openingsDue });
+  const { cal, plan, journalDue, openingsDue, tour, puzzlesAvailable } = d.data;
+  const pick = pickTodaySession({ restDay: plan.restDay, steps: plan.steps, journalDue, openingsDue, puzzlesAvailable });
   const done = plan.steps.filter((x) => x.done).length;
   const started = done > 0 && pick.phase === 'PLAN';
 
@@ -49,8 +51,8 @@ export function TodayScreen() {
       {shown.length > 0 && <ul className="quiet-lines" aria-label="Status">{shown.map((l) => <li key={l}>{l}</li>)}</ul>}
       {!cal.levelCheckDone && !cal.levelCheckSkipped && (
         <p className="quiet-offer muted small">
-          Optional first step: a 15-minute level check.{' '}
-          <button type="button" className="link-btn" onClick={() => go('calibration', { from: 'today' })}>Start</button>{' · '}
+          <span>Optional first step: a 15-minute level check.</span>
+          <button type="button" className="link-btn" onClick={() => go('calibration', { from: 'today' })}>Start</button>
           <button type="button" className="link-btn" onClick={() => void s.training.calibration.skip().then(d.reload)}>Hide</button>
         </p>
       )}

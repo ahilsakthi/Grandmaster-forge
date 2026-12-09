@@ -473,6 +473,7 @@ export function createDemoServices(opts: DemoOptions = {}): AppServices {
       repertoire: {
         async list() { return arsenals.map((a) => ({ ...a })); },
         async importPgn(arsenalId) { const a = arsenals.find((x) => x.id === arsenalId)!; a.lineCount += 1; a.version += 1; return { ...a }; },
+        async restoreStarters() { return 0; },
       },
       srs: {
         async buildSession() { return { cards: srsCards.map((c) => ({ ...c })), shockPct: settings.shockPct }; },

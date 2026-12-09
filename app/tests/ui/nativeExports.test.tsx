@@ -176,7 +176,8 @@ describe('puzzle-pack import state on the Tactics screen (C-3)', () => {
     services.training.tactics.nextPuzzle = async () => null;
     renderUi(<TacticsScreen />, { services });
     expect(screen.getByRole('status', { name: /puzzle pack/i }).textContent).toMatch(/no puzzles in this build/i);
-    expect(await screen.findByText(/no puzzles yet/i)).toBeTruthy();
+    expect(await screen.findByText(/no puzzles available right now/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /middlegame skill/i })).toBeTruthy(); // a way forward, not a dead end
     fireEvent.click(screen.getByRole('tab', { name: /my mistakes/i }));
     expect(screen.queryByRole('status', { name: /puzzle pack/i })).toBeNull();
   });

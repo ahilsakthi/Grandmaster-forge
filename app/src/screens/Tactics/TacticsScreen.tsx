@@ -27,18 +27,32 @@ export function TacticsScreen() {
       {needsPuzzles && <PuzzlePackBanner />}
       {!(needsPuzzles && preparing) && (
         <>
-          {tab === 'ladder' && <PuzzleRunner key={pack.status} mode="LADDER" noPack={pack.status === 'NO_PACK'} />}
-          {tab === 'warmup' && <WarmUp key={pack.status} noPack={pack.status === 'NO_PACK'} />}
-          {tab === 'woodpecker' && <Woodpecker />}
+          {tab === 'ladder' && <PuzzleRunner key={pack.status} mode="LADDER" noPack={pack.status === 'NO_PACK'} onTab={setTab} />}
+          {tab === 'warmup' && <WarmUp key={pack.status} noPack={pack.status === 'NO_PACK'} onTab={setTab} />}
+          {tab === 'woodpecker' && <Woodpecker onTab={setTab} />}
           {tab === 'journal' && <Journal />}
-          {tab === 'failed' && <PuzzleRunner key={pack.status} mode="FAILED" noPack={pack.status === 'NO_PACK'} />}
+          {tab === 'failed' && <PuzzleRunner key={pack.status} mode="FAILED" noPack={pack.status === 'NO_PACK'} onTab={setTab} />}
         </>
       )}
     </Screen>
   );
 }
 
-function PuzzleRunner({ mode, noPack = false, onSubmitted, onEmpty }: { mode: 'LADDER' | 'WARMUP' | 'FAILED' | 'ROUND'; noPack?: boolean; onSubmitted?(): void; onEmpty?(): void }) {
+/** Dead-end guard (PM-27): an empty puzzle area always offers exactly one thing to do next. */
+function NoPuzzles({ failed, onTab }: { failed: boolean; onTab?: (t: Tab) => void }) {
+  const go = useNav((n) => n.go);
+  return (
+    <Card title={failed ? 'No missed puzzles' : 'No puzzles available right now'}>
+      <div className="empty-state">
+        {failed
+          ? <button type="button" className="btn btn-primary btn-big" onClick={() => onTab?.('ladder')}>Solve puzzles</button>
+          : <button type="button" className="btn btn-primary btn-big" onClick={() => go('middlegame', { tab: 'pillars' })}>Train a middlegame skill instead</button>}
+      </div>
+    </Card>
+  );
+}
+
+function PuzzleRunner({ mode, noPack = false, onSubmitted, onEmpty, onTab }: { mode: 'LADDER' | 'WARMUP' | 'FAILED' | 'ROUND'; noPack?: boolean; onSubmitted?(): void; onEmpty?(): void; onTab?(t: Tab): void }) {
   const s = useServices();
   const [n, setN] = useState(0);
   const pz = useAsync(() => s.training.tactics.nextPuzzle(mode), [mode, n]);
@@ -50,7 +64,7 @@ function PuzzleRunner({ mode, noPack = false, onSubmitted, onEmpty }: { mode: 'L
   // A finished Repeat-rounds cycle has no next puzzle: tell the parent so it can show the cooldown / next round.
   useEffect(() => { if (!pz.loading && !pz.data && !pz.error && mode === 'ROUND') onEmpty?.(); }, [pz.loading, pz.data, pz.error, mode]); // eslint-disable-line react-hooks/exhaustive-deps
   if (pz.loading) return <Loading />;
-  if (!pz.data) return pz.error ? <ErrorNote error={pz.error} /> : <p className="muted">{mode === 'FAILED' ? 'No missed puzzles.' : noPack ? 'No puzzles yet.' : 'No puzzles available.'}</p>;
+  if (!pz.data) return pz.error ? <ErrorNote error={pz.error} /> : mode === 'ROUND' ? <p className="muted">Round finished.</p> : <NoPuzzles failed={mode === 'FAILED'} {...(onTab ? { onTab } : {})} />;
   const p = pz.data;
   return (
     <DrillBoard key={p.id + n} fen={p.fen} playerColor={p.playerColor}
@@ -68,9 +82,14 @@ function PuzzleRunner({ mode, noPack = false, onSubmitted, onEmpty }: { mode: 'L
   );
 }
 
-function WarmUp({ noPack = false }: { noPack?: boolean }) {
+function WarmUp({ noPack = false, onTab }: { noPack?: boolean; onTab?: (t: Tab) => void }) {
+  const s = useServices();
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const now = useNow(startedAt !== null, 1000);
+  // Never offer "Start warm-up" when there is nothing to warm up with (the pack is missing / still importing).
+  const probe = useAsync(() => s.training.tactics.nextPuzzle('WARMUP'), []);
+  if (startedAt === null && probe.loading) return <Loading />;
+  if (startedAt === null && !probe.data) return <NoPuzzles failed={false} {...(onTab ? { onTab } : {})} />;
   if (startedAt === null) {
     return <Card title="15-minute warm-up"><button type="button" className="btn btn-primary" onClick={() => setStartedAt(Date.now())}>Start warm-up</button></Card>;
   }
@@ -79,14 +98,17 @@ function WarmUp({ noPack = false }: { noPack?: boolean }) {
   return <><p className="small muted" role="timer">{Math.floor(left / 60000)}:{String(Math.floor((left % 60000) / 1000)).padStart(2, '0')} left</p><PuzzleRunner mode="WARMUP" noPack={noPack} /></>;
 }
 
-function Woodpecker() {
+function Woodpecker({ onTab }: { onTab?: (t: Tab) => void }) {
   const s = useServices();
   const st = useAsync(() => s.training.woodpecker.state(), []);
+  const probe = useAsync(() => s.training.tactics.nextPuzzle('LADDER'), []);
   const [size, setSize] = useState(400);
   const [error, setError] = useState<string | null>(null);
   const now = Date.now();
   if (!st.data) return st.loading ? <Loading /> : <ErrorNote error={st.error} />;
   const w = st.data;
+  if (!w.setId && probe.loading) return <Loading />;
+  if (!w.setId && !probe.data) return <NoPuzzles failed={false} {...(onTab ? { onTab } : {})} />;
   const cooling = w.status !== 'ACTIVE' && !!w.cooldownUntil && Date.parse(w.cooldownUntil) > now;
   const act = async (fn: () => Promise<typeof w>) => { setError(null); try { st.setData(await fn()); } catch (e) { setError(errorText(e)); } };
   return (
@@ -121,6 +143,15 @@ function Woodpecker() {
   );
 }
 
+function JournalEmpty() {
+  const go = useNav((n) => n.go);
+  return (
+    <Card title="No mistakes to redo" tone="ok">
+      <div className="empty-state"><button type="button" className="btn btn-primary btn-big" onClick={() => go('play')}>Play a game</button></div>
+    </Card>
+  );
+}
+
 function Journal() {
   const s = useServices();
   const due = useAsync(() => s.training.journal.due(), []);
@@ -128,7 +159,7 @@ function Journal() {
   if (due.loading) return <Loading />;
   const items = due.data ?? [];
   const item = items[i];
-  if (!item) return <Card title="My mistakes" tone="ok"><p>Nothing due.</p></Card>;
+  if (!item) return <JournalEmpty />;
   return (
     <DrillBoard key={item.id + i} fen={item.fen} playerColor={item.playerColor}
       header={<p className="small muted">From your game · {item.phase.toLowerCase()} · {item.theme} · clean solves in a row: {item.streak}/3</p>}

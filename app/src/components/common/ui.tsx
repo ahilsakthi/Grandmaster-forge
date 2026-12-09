@@ -1,5 +1,5 @@
 // Small shared UI building blocks.
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { startTransition, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './icons';
 
 export function Screen({ title, subtitle, children, actions }: { title: string; subtitle?: ReactNode; children: ReactNode; actions?: ReactNode }) {
@@ -26,15 +26,25 @@ export function Card({ title, children, footer, tone }: { title?: ReactNode; chi
 
 export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs: { id: NoInfer<T>; label: string }[]; value: T; onChange(v: T): void; label: string }) {
   const row = useRef<HTMLDivElement>(null);
+  // The tapped chip lights up on the same frame; the (possibly heavy) section below renders as a low-priority transition.
+  const [shown, setShown] = useState(value);
+  useEffect(() => setShown(value), [value]);
+  const [edge, setEdge] = useState({ left: false, right: false });
+  const measure = () => {
+    const el = row.current; if (!el) return;
+    const left = el.scrollLeft > 4; const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
+    setEdge((e) => (e.left === left && e.right === right ? e : { left, right }));
+  };
   // One scrolling row: bring the selected tab into view (a screen can open on its 5th tab).
   useEffect(() => {
     const el = row.current; const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (el && on) el.scrollLeft = Math.max(0, on.offsetLeft - 16);
-  }, [value]);
+    measure();
+  }, [shown]);
   return (
-    <div className="tabs" role="tablist" aria-label={label} ref={row}>
+    <div className={`tabs${edge.left ? ' more-left' : ''}${edge.right ? ' more-right' : ''}`} role="tablist" aria-label={label} ref={row} onScroll={measure}>
       {tabs.map((t) => (
-        <button key={t.id} type="button" role="tab" aria-selected={value === t.id} className={value === t.id ? 'tab active' : 'tab'} onClick={() => onChange(t.id)}>
+        <button key={t.id} type="button" role="tab" aria-selected={shown === t.id} className={shown === t.id ? 'tab active' : 'tab'} onClick={() => { setShown(t.id); startTransition(() => onChange(t.id)); }}>
           {t.label}
         </button>
       ))}
@@ -42,11 +52,9 @@ export function Tabs<T extends string>({ tabs, value, onChange, label }: { tabs:
   );
 }
 
-/** Quiet loading state: nothing flashes for fast loads; after a short delay a muted line appears. */
+/** Loading state shown on the very first frame (never a blank or stale screen): soft placeholder blocks, no text to read. */
 export function Loading({ what = 'Loading' }: { what?: string }) {
-  const [late, setLate] = useState(false);
-  useEffect(() => { const t = setTimeout(() => setLate(true), 400); return () => clearTimeout(t); }, []);
-  return <p className="muted loading-slot" role="status">{late ? `${what}…` : ''}</p>;
+  return <div className="skeleton" role="status" aria-label={`${what}…`} aria-busy="true"><span /><span /><span /></div>;
 }
 export function ErrorNote({ error }: { error: string | null }) { return error ? <p className="error" role="alert">{error}</p> : null; }
 
@@ -94,5 +102,15 @@ export function RowLink({ title, note, onClick }: { title: string; note?: ReactN
       <span className="row-link-text"><strong>{title}</strong>{note && <span className="muted small">{note}</span>}</span>
       <Icon name="chevron" />
     </button>
+  );
+}
+
+/** Dead-end guard: an empty area always names what is missing in one line and offers exactly one action that works. */
+export function EmptyState({ title, action, onAction, busy, bare }: { title: string; action: string; onAction(): void; busy?: boolean; bare?: boolean }) {
+  return (
+    <div className={bare ? 'empty-state' : 'card empty-state'} role="status">
+      <h2 className="card-title">{title}</h2>
+      <button type="button" className="btn btn-primary btn-big" disabled={busy} onClick={onAction}>{action}</button>
+    </div>
   );
 }

@@ -9,7 +9,7 @@ async function spanish() {
   const db = await freshDb();
   const time = new FakeTime();
   const ids = seqIds('t');
-  await seedContent(db, { time });
+  await seedContent(db, { time, starters: false });
   const rep = await createRepertoire(db, ids, time, { name: 'Spanish', color: 'WHITE', coverage: 'WHITE_ALL', arsenalType: 'CLASSICAL_PRIMARY' });
   await importRepertoirePgn(db, ids, time, rep, '[ECO "C88"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 *');
   const { attachOpeningBriefings } = await import('../../src/data/seedContent');
@@ -70,7 +70,7 @@ describe('line -> model game links', () => {
   it('no link for a line whose ECO has no model game', async () => {
     const db = await freshDb();
     const time = new FakeTime(); const ids = seqIds('y');
-    await seedContent(db, { time });
+    await seedContent(db, { time, starters: false });
     const rep = await createRepertoire(db, ids, time, { name: 'Bird', color: 'WHITE', coverage: 'WHITE_ALL', arsenalType: 'SURPRISE_SIDELINE' });
     await importRepertoirePgn(db, ids, time, rep, '[ECO "A02"]\n\n1. f4 d5 *');
     const node = (await db.get<{ id: string }>('SELECT id FROM repertoire_nodes WHERE repertoire_id = ? ORDER BY ply LIMIT 1', [rep]))!;

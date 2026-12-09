@@ -170,7 +170,7 @@ describe('real services: full on-device flow', () => {
       expect(tbRows).toBeGreaterThan(0);
       expect(curriculum.some((p) => p.verification === 'TABLEBASE')).toBe(true);
     }
-    expect(await s.training.openings.lineTestOptions()).toEqual([]); // no repertoire yet
+    expect((await s.training.openings.lineTestOptions()).length).toBeGreaterThan(0); // PM-23: the starter lines fill My openings from the first launch
     await expect(s.training.openings.noveltyScan('C50')).rejects.toThrow(/Sign in with Lichess/); // online but signed out
     expect(await s.training.endgames.decompositionNext()).toBeNull();
     const pdf = await s.analytics.selfReport('pdf');
