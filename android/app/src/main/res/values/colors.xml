@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Chess Claude brand orange. colorPrimary matches --primary in app/src/styles.css (white text on it is 5.35:1). -->
-    <color name="colorPrimary">#BF3F00</color>
+    <!-- Chess Claude brand orange. colorPrimary matches the primary colour token in app/src/styles.css. -->
+    <color name="colorPrimary">#B73B00</color>
     <color name="colorPrimaryDark">#8F2E00</color>
-    <color name="colorAccent">#BF3F00</color>
+    <color name="colorAccent">#B73B00</color>
 </resources>
