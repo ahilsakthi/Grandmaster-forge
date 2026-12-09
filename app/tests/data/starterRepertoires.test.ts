@@ -30,4 +30,15 @@ describe('starter repertoires (PM-23)', () => {
     expect(await seedStarterRepertoires(db, { time })).toBe(0);
     expect((await listRepertoires(db)).length).toBe(Object.keys(STARTER_SLOTS).length);
   }, 60000);
+
+  it('an existing install is marked done, so deleting all its sets later does not bring starters back', async () => {
+    const db = await openSqlJsDb(); await migrate(db);
+    const time = new FakeTime();
+    await seedContent(db, { time, starterRepertoires: false } as never);
+    await db.run("INSERT INTO repertoires (id, name, color, coverage, arsenal_type, created_at) VALUES ('r1','Mine','WHITE','WHITE_ALL','CLASSICAL_PRIMARY',?)", [time.nowIso()]);
+    expect(await seedStarterRepertoires(db, { time })).toBe(0);
+    await db.run('DELETE FROM repertoires');
+    expect(await seedStarterRepertoires(db, { time })).toBe(0);
+    expect((await listRepertoires(db)).length).toBe(0);
+  }, 60000);
 });

@@ -173,7 +173,10 @@ export async function seedStarterRepertoires(db: Db, opts: { time?: TimeSource; 
     const done = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM audit_log WHERE event = ?', [STARTER_EVENT]);
     if (Number(done?.c ?? 0) > 0) return 0;
     const have = await db.get<{ c: number }>('SELECT COUNT(*) AS c FROM repertoires');
-    if (Number(have?.c ?? 0) > 0) return 0;
+    if (Number(have?.c ?? 0) > 0) { // an existing install: never seed later either, even if the player deletes every set on purpose
+      await markStarterSeeded(db, time, 0);
+      return 0;
+    }
   }
   const rows = await db.all<{ id: string; body: string }>("SELECT id, body FROM content_items WHERE published = 1 AND content_type = 'ANNOTATION'");
   let created = 0;
@@ -192,9 +195,13 @@ export async function seedStarterRepertoires(db: Db, opts: { time?: TimeSource; 
     if (imp.nodesAdded === 0 || imp.skippedMoves > 0) await db.run('DELETE FROM repertoires WHERE id = ?', [id]); // never keep a broken line
     else created++;
   }
+  await markStarterSeeded(db, time, created);
+  return created;
+}
+
+async function markStarterSeeded(db: Db, time: TimeSource, created: number): Promise<void> {
   await db.run('INSERT INTO audit_log (id, event, detail, created_at) VALUES (?, ?, ?, ?)',
     [`starter-${time.nowMs()}-${Math.random().toString(36).slice(2, 8)}`, STARTER_EVENT, JSON.stringify({ created }), time.nowIso()]);
-  return created;
 }
 
 // ------------------------------------------------------------------------------------------------ opening briefings
