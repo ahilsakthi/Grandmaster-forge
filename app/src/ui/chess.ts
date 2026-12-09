@@ -67,6 +67,14 @@ export function sanLineToUci(fen: string, sans: string[]): string[] {
   return out;
 }
 
+/** True when this board move is a pawn reaching the last rank (the player must pick the piece). */
+export function isPromotionMove(fen: string, orig: string, dest: string): boolean {
+  const pos = position(fen);
+  const sq = parseUci(orig + dest);
+  if (!pos || !sq || !('from' in sq)) return false;
+  return pos.board.get(sq.from)?.role === 'pawn' && (dest[1] === '8' || dest[1] === '1');
+}
+
 /** Board move → UCI, auto-promoting to a queen (underpromotion via the keypad, e.g. "e8=N"). */
 export function boardMoveToUci(fen: string, orig: string, dest: string): string {
   const pos = position(fen);

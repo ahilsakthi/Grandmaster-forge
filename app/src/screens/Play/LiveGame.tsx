@@ -14,6 +14,7 @@ import { PauseOverlay } from '../../components/board/PauseOverlay';
 import { EngineFallbackBanner } from '../../components/board/EngineFallbackBanner';
 import { ConfirmButton } from '../../components/common/ui';
 import { OnlyMoveSprint } from './OnlyMoveSprint';
+import { MoveStrip } from '../../components/board/MoveStrip';
 import { gameCountsAsFinished, useOnceWhen, useStepCompletion } from '../../ui/useStepCompletion';
 
 /** FR-OPEN-10: the Opening-to-Middlegame Bridge lasts 15 moves each (matches BRIDGE_CAP_PLIES in gameService). */
@@ -73,6 +74,8 @@ export function LiveGame({ initial, onExit }: { initial: LiveGameView; onExit():
   const paused = active && !game.clock.runningSince && !coaching;
 
   useEffect(() => { setLocked(active); return () => setLocked(false); }, [active, setLocked]);
+  // The game opens at the top, whatever the Play screen was scrolled to when it started.
+  useEffect(() => { window.scrollTo?.(0, 0); }, []);
   // L-2: honours the Settings switch; native KeepAwake plugin on the phone (platform/keepAwake.ts).
   useKeepAwake(active, !prefs.loading && (prefs.data?.keepAwake ?? true));
   useAppLifecycle({
@@ -124,6 +127,7 @@ export function LiveGame({ initial, onExit }: { initial: LiveGameView; onExit():
         claimable={active ? game.claimable : []} onClaimDraw={(r) => void onClaim(r)}
         coaching={coaching} onLoadSandbox={(id) => s.coach.sandbox(id)} onResumeLive={() => void run(async () => { setGame(await s.gameService.resume(game.id)); setCoaching(null); })}
         onReport={(r) => s.coach.reportExplanation(r)} />
+      {!coaching && <MoveStrip moves={game.moves} startingFen={game.startingFen} />}
       {error && <p className="error" role="alert">{error}</p>}
       {game.mode === 'ENDGAME' && tb && (
         <p className={`small ${tb.available ? (tb.resultKept === false ? 'error' : '') : 'muted'}`} role="status" aria-label="Tablebase feedback">

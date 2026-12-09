@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ClaimableDraw } from '../../shared/ports';
 import type { BoardArrow, Color, PvLine } from '../../shared/types';
-import { boardMoveToUci, legalDests, turnOf } from '../../ui/chess';
+import { boardMoveToUci, isPromotionMove, legalDests, turnOf } from '../../ui/chess';
 import type { CoachingPause, ExplanationReport, GameStatus, ReviewAnalysisContext, ReviewView, SandboxLine } from '../../ui/services';
 import { BlindKeypad } from './BlindKeypad';
 import { BoardSurface } from './BoardSurface';
@@ -50,6 +50,7 @@ export interface IronChessboardProps {
   children?: ReactNode;
 }
 
+const PROMOTION_CHOICES: [string, string][] = [['q', 'Queen'], ['r', 'Rook'], ['b', 'Bishop'], ['n', 'Knight']];
 const DRAW_LABEL: Record<ClaimableDraw, string> = { THREEFOLD: 'threefold repetition', FIFTY_MOVE: '50-move rule' };
 
 export function IronChessboard(props: IronChessboardProps) {
@@ -118,15 +119,29 @@ function PlayBoard(props: IronChessboardProps & { orientation: Color }) {
   const onSelect = (key: string) => {
     if (props.touchMoveStrict && !blind && canMove && !touched && fullDests.has(key)) setTouched(key);
   };
-  const onBoardMove = (orig: string, dest: string) => props.onMove?.(boardMoveToUci(fen, orig, dest));
+  // Promotion: a pawn reaching the last rank asks which piece (queen first). The move is only sent once a piece is chosen.
+  const [promo, setPromo] = useState<{ orig: string; dest: string } | null>(null);
+  useEffect(() => { setPromo(null); }, [fen]);
+  const onBoardMove = (orig: string, dest: string) => {
+    if (!blind && isPromotionMove(fen, orig, dest)) { setPromo({ orig, dest }); return; }
+    props.onMove?.(boardMoveToUci(fen, orig, dest));
+  };
+  const pickPromotion = (piece: string) => { if (promo) { const m = promo; setPromo(null); props.onMove?.(m.orig + m.dest + piece); } };
   const claimable = mode === 'LIVE' || mode === 'COACHING' ? props.claimable ?? [] : [];
 
   return (
     <div className="iron-board" data-mode={mode}>
-      <BoardSurface fen={fen} orientation={orientation} movableColor={canMove && !keypadOnly ? playerColor : null} dests={dests}
+      <BoardSurface fen={fen} orientation={orientation} movableColor={canMove && !keypadOnly && !promo ? playerColor : null} dests={dests}
         draggable={!blind} showDests={!blind} lastMove={blind ? undefined : props.lastMove} arrows={props.arrows}
         hidePieces={blind && hidden} onMove={onBoardMove} onSelect={onSelect} resyncKey={props.resyncKey}
         label={blind ? 'Blind board' : 'Game board'} />
+      {promo && (
+        <div className="promo-sheet" role="dialog" aria-label="Choose the promotion piece">
+          {PROMOTION_CHOICES.map(([piece, name]) => (
+            <button key={piece} type="button" className="btn btn-big" onClick={() => pickPromotion(piece)}>{name}</button>
+          ))}
+        </div>
+      )}
       {props.touchMoveStrict && !blind && (
         <p className="small muted" role="status">
           Touch-move is on{touched ? `: you must move the piece on ${touched}.` : '.'}

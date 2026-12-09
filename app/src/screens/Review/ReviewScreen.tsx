@@ -122,7 +122,7 @@ function ShareGame({ gameId }: { gameId: string }) {
       </div>
       <OfflineBanner online={online} feature="Sending to a Lichess study" />
       <div className="row">
-        <label className="field">Lichess study (link or id)<input value={study} onChange={(e) => setStudy(e.target.value)} placeholder="https://lichess.org/study/…" /></label>
+        <label className="field field-wide">Lichess study (link or id)<input value={study} onChange={(e) => setStudy(e.target.value)} placeholder="https://lichess.org/study/…" /></label>
         <button type="button" className="btn" disabled={busy || !online || !studyId} onClick={() => void push()}>Send to study</button>
       </div>
       {note && <p role="status" className={note.tone === 'ok' ? 'ok' : note.tone === 'error' ? 'error' : 'muted'}>{note.text}</p>}

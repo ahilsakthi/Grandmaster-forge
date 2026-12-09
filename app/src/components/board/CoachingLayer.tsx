@@ -61,7 +61,7 @@ export function CoachingLayer({ pause, orientation, onLoadSandbox, onResumeLive,
           <AutopsyCard output={pause.autopsy} moveId={pause.moveId} onReport={onReport} />
         )}
         {error && <p className="error" role="alert">{error}</p>}
-        <div className="row">
+        <div className="row sheet-actions">
           {!sandbox && fs.refutation_line_san.length > 0 && <button type="button" className="btn" onClick={() => void openSandbox()}>Step through refutation</button>}
           <button type="button" className="btn btn-primary" onClick={() => onResumeLive?.()}>Resume live game</button>
         </div>
