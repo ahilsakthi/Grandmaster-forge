@@ -250,7 +250,7 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
          SELECT json_extract(detail, '$.gameId') FROM audit_log
          WHERE event = 'ANALYSIS_FAILED' AND created_at >= ? AND json_extract(detail, '$.error') LIKE 'Background job%')`, [sinceIso]);
   };
-  const runPipeline = (fn: () => Promise<unknown>) => track(bg.run({ title: 'Grandmaster Forge', text: 'Analysing your game' }, async () => {
+  const runPipeline = (fn: () => Promise<unknown>) => track(bg.run({ title: 'Chess Claude', text: 'Analysing your game' }, async () => {
     const since = time.nowIso();
     try { await fn(); } finally { if (bg.aborted) await abortedAnalysisToPending(since).catch(() => undefined); }
   }).catch((e: unknown) => { if (!(e instanceof JobCancelledError)) throw e; }));
@@ -700,7 +700,7 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
       return `- ${r.created_at} templates=${(n.templateIds ?? [r.template_id]).filter(Boolean).join(',') || '-'} content=${r.content_item_id ?? '-'} move=${n.moveId ?? '-'} note=${(n.note ?? '').replace(/\s+/g, ' ')}`;
     });
     const now = time.nowIso();
-    return { rows, now, fileName: `explanation-reports-${now.slice(0, 10)}.md`, text: ['# Grandmaster Forge — explanation reports', '', ...lines].join('\n'), count: rows.length };
+    return { rows, now, fileName: `explanation-reports-${now.slice(0, 10)}.md`, text: ['# Chess Claude — explanation reports', '', ...lines].join('\n'), count: rows.length };
   };
   const markReportsExported = async (rows: Array<{ id: string }>, now: string) => {
     await db.transaction(async () => { for (const r of rows) await db.run('UPDATE template_events SET exported_at = ? WHERE id = ?', [now, r.id]); });
@@ -708,7 +708,7 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
 
   // ---------------------------------------------------------------- backup / restore / delete-all
   const BACKUP_MESSAGES: Record<string, string> = {
-    BACKUP_INVALID: 'That file is not a Grandmaster Forge backup. Nothing was changed.',
+    BACKUP_INVALID: 'That file is not a Chess Claude backup. Nothing was changed.',
     BACKUP_CHECKSUM_MISMATCH: 'This backup is damaged (its checksum does not match). Nothing was changed.',
     BACKUP_CHECKSUM_MISSING: 'This backup cannot be verified (no checksum), so it was refused. Nothing was changed.',
     ACTIVE_GAME_IN_BACKUP: 'This backup was taken while a game was in progress. To keep the no-takeback rule it cannot be restored. Nothing was changed.',
@@ -1140,7 +1140,7 @@ export async function createRealServices(deps: RealServicesDeps): Promise<RealSe
       },
       async licences() {
         return {
-          app: { name: 'Grandmaster Forge', licence: 'GPL-3.0-or-later' },
+          app: { name: 'Chess Claude', licence: 'GPL-3.0-or-later' },
           sourceUrl: 'https://github.com/ahilsakthi/grandmaster-forge',
           thirdParty: [
             { name: 'Stockfish', licence: 'GPL-3.0' }, { name: 'stockfish.js (WASM)', licence: 'GPL-3.0' },
